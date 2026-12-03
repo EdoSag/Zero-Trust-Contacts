@@ -229,6 +229,10 @@
 
         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- ZT Phone's page for a contact's ringtone and vibration. -->
+        <intent>
+            <action android:name="dev.sagron.zerotrustphone.CONTACT_CALL_SETTINGS"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.SENDTO"/>
             <data android:scheme="mailto"/>

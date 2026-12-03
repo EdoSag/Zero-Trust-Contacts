@@ -165,6 +165,12 @@ class AppL10nEn extends AppL10n {
   String get moveToTrash => 'Move to trash';
 
   @override
+  String get ringtoneAndVibration => 'Ringtone and vibration';
+
+  @override
+  String get couldNotOpenZtPhone => 'Couldn\'t open ZT Phone.';
+
+  @override
   String get blocked => 'Blocked';
 
   @override
