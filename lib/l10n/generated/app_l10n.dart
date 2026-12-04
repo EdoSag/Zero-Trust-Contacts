@@ -391,6 +391,18 @@ abstract class AppL10n {
   /// **'Move to trash'**
   String get moveToTrash;
 
+  /// No description provided for @ringtoneAndVibration.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtone and vibration'**
+  String get ringtoneAndVibration;
+
+  /// No description provided for @couldNotOpenZtPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open ZT Phone.'**
+  String get couldNotOpenZtPhone;
+
   /// No description provided for @blocked.
   ///
   /// In en, this message translates to:

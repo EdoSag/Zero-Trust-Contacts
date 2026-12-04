@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:zerotrust_contacts/app/providers.dart';
 import 'package:zerotrust_contacts/app/text_direction.dart';
 import 'package:zerotrust_contacts/import/vcard_writer.dart';
+import 'package:zerotrust_contacts/integrations/phone_call_settings.dart';
 import 'package:zerotrust_contacts/models/vault_contact.dart';
 import 'package:zerotrust_contacts/pages/contact_history_page.dart';
 import 'package:zerotrust_contacts/services/contact_actions.dart';
@@ -41,11 +42,32 @@ class _ContactDetailPageState extends ConsumerState<ContactDetailPage> {
   bool _isSavedContact = false;
   bool _busy = false;
 
+  /// ZT Phone is installed and can show this contact's ringtone and
+  /// vibration.
+  bool _phoneCallSettings = false;
+
   @override
   void initState() {
     super.initState();
     _contact = widget.contact;
     _refreshSavedState();
+    _checkPhoneCallSettings();
+  }
+
+  Future<void> _checkPhoneCallSettings() async {
+    final bool available =
+        await ref.read(phoneCallSettingsLinkProvider).available();
+    if (mounted && available) setState(() => _phoneCallSettings = true);
+  }
+
+  /// The ringtone and vibration for this contact's calls, in ZT Phone.
+  Future<void> _openPhoneCallSettings() async {
+    final bool opened =
+        await ref.read(phoneCallSettingsLinkProvider).open(_contact.id);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.couldNotOpenZtPhone)));
+    }
   }
 
   Future<void> _refreshSavedState() async {
@@ -657,9 +679,18 @@ class _ContactDetailPageState extends ConsumerState<ContactDetailPage> {
               enabled: !_busy,
               onSelected: (String choice) => switch (choice) {
                 'history' => _openHistory(),
+                'callSettings' => _openPhoneCallSettings(),
                 _ => _delete(),
               },
               itemBuilder: (BuildContext context) => [
+                if (_phoneCallSettings)
+                  PopupMenuItem<String>(
+                    value: 'callSettings',
+                    child: ListTile(
+                      leading: Icon(Icons.music_note_outlined),
+                      title: Text(context.l10n.ringtoneAndVibration),
+                    ),
+                  ),
                 PopupMenuItem<String>(
                   value: 'history',
                   child: ListTile(

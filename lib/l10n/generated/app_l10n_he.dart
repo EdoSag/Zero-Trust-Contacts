@@ -163,6 +163,12 @@ class AppL10nHe extends AppL10n {
   String get moveToTrash => 'העברה לאשפה';
 
   @override
+  String get ringtoneAndVibration => 'רינגטון ורטט';
+
+  @override
+  String get couldNotOpenZtPhone => 'לא ניתן לפתוח את ZT Phone.';
+
+  @override
   String get blocked => 'חסום';
 
   @override
