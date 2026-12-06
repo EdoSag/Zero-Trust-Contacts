@@ -50,6 +50,12 @@ account, settings and look as the other Zero-Trust apps, built on
   time; an answered call in ZT Phone or a call or message started from
   Contacts moves it on. Organize → Keep in touch lists who is due. Goals are
   their own synced items, so older app versions can't drop them.
+- Message securely: when ZT Messages is installed, a contact's page has a
+  "Message securely" button (and a lock next to each number). It hands
+  only the number to ZT Messages (intent
+  `dev.sagron.zerotrustmessages.CHAT_NUMBER`), which looks it up among
+  people who let others find them and opens an end-to-end encrypted
+  private chat, or offers an invite when they can't be found.
 
 ### Shared address books
 - Organize → Shared address books: keep contacts together with family or a
