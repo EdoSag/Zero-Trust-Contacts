@@ -230,6 +230,10 @@
 
         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- ZT Messages' private chat with a number ("Message securely"). -->
+        <intent>
+            <action android:name="dev.sagron.zerotrustmessages.CHAT_NUMBER"/>
+        </intent>
         <!-- ZT Phone's page for a contact's ringtone and vibration. -->
         <intent>
             <action android:name="dev.sagron.zerotrustphone.CONTACT_CALL_SETTINGS"/>

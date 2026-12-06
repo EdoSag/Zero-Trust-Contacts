@@ -403,6 +403,24 @@ abstract class AppL10n {
   /// **'Couldn\'t open ZT Phone.'**
   String get couldNotOpenZtPhone;
 
+  /// No description provided for @messageSecurely.
+  ///
+  /// In en, this message translates to:
+  /// **'Message securely'**
+  String get messageSecurely;
+
+  /// No description provided for @messageSecurelyNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Message {number} securely in ZT Messages'**
+  String messageSecurelyNumber(String number);
+
+  /// No description provided for @couldNotOpenZtMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open ZT Messages.'**
+  String get couldNotOpenZtMessages;
+
   /// No description provided for @blocked.
   ///
   /// In en, this message translates to:

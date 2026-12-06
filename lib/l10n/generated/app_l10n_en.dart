@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_l10n.dart';
 
 // ignore_for_file: type=lint
@@ -169,6 +170,17 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get couldNotOpenZtPhone => 'Couldn\'t open ZT Phone.';
+
+  @override
+  String get messageSecurely => 'Message securely';
+
+  @override
+  String messageSecurelyNumber(String number) {
+    return 'Message $number securely in ZT Messages';
+  }
+
+  @override
+  String get couldNotOpenZtMessages => 'Couldn\'t open ZT Messages.';
 
   @override
   String get blocked => 'Blocked';

@@ -12,6 +12,7 @@ import 'package:zerotrust_contacts/app/providers.dart';
 import 'package:zerotrust_contacts/app/text_direction.dart';
 import 'package:zerotrust_contacts/import/vcard_writer.dart';
 import 'package:zerotrust_contacts/integrations/phone_call_settings.dart';
+import 'package:zerotrust_contacts/integrations/zt_messages_link.dart';
 import 'package:zerotrust_contacts/models/vault_contact.dart';
 import 'package:zerotrust_contacts/pages/contact_history_page.dart';
 import 'package:zerotrust_contacts/services/contact_actions.dart';
@@ -46,12 +47,30 @@ class _ContactDetailPageState extends ConsumerState<ContactDetailPage> {
   /// vibration.
   bool _phoneCallSettings = false;
 
+  /// ZT Messages is installed and can open a private chat by number.
+  bool _ztMessages = false;
+
   @override
   void initState() {
     super.initState();
     _contact = widget.contact;
     _refreshSavedState();
     _checkPhoneCallSettings();
+    _checkZtMessages();
+  }
+
+  Future<void> _checkZtMessages() async {
+    final bool available = await ref.read(ztMessagesLinkProvider).available();
+    if (mounted && available) setState(() => _ztMessages = true);
+  }
+
+  /// "Message securely": private chat with [phone] in ZT Messages.
+  Future<void> _messageSecurely(String phone) async {
+    final bool opened = await ref.read(ztMessagesLinkProvider).chat(phone);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.couldNotOpenZtMessages)));
+    }
   }
 
   Future<void> _checkPhoneCallSettings() async {
@@ -510,10 +529,22 @@ class _ContactDetailPageState extends ConsumerState<ContactDetailPage> {
             subtitle: Text(_contact.typeLabel('phone', phone, fallback: context.l10n.phoneLabel)),
             onTap: () => _open(ContactActions.call(phone)),
             onLongPress: () => _copy(phone),
-            trailing: IconButton(
-              tooltip: context.l10n.textNumber(phone),
-              icon: const Icon(Icons.sms_outlined),
-              onPressed: () => _open(ContactActions.text(phone)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (_ztMessages)
+                  IconButton(
+                    key: ValueKey<String>('message-securely-$phone'),
+                    tooltip: context.l10n.messageSecurelyNumber(phone),
+                    icon: const Icon(Icons.lock_outline),
+                    onPressed: () => _messageSecurely(phone),
+                  ),
+                IconButton(
+                  tooltip: context.l10n.textNumber(phone),
+                  icon: const Icon(Icons.sms_outlined),
+                  onPressed: () => _open(ContactActions.text(phone)),
+                ),
+              ],
             ),
           ),
         for (final String email in _contact.emails)
@@ -616,6 +647,14 @@ class _ContactDetailPageState extends ConsumerState<ContactDetailPage> {
           phone == null ? null : ContactActions.call(phone)),
       action(Icons.sms_outlined, context.l10n.text,
           phone == null ? null : ContactActions.text(phone)),
+      if (phone != null && _ztMessages)
+        OutlinedButton.icon(
+          key: const ValueKey<String>('message-securely'),
+          style: compactButtonStyle,
+          onPressed: () => _messageSecurely(phone),
+          icon: const Icon(Icons.lock_outline),
+          label: Text(context.l10n.messageSecurely),
+        ),
       if (email != null)
         action(Icons.email_outlined, context.l10n.email, ContactActions.email(email)),
       if (phone != null)
