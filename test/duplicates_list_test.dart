@@ -284,6 +284,39 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets(
+        '"Not a duplicate" on the compare page hides the row after a reload',
+        (WidgetTester tester) async {
+      await openOrganize(tester, pairs: 2);
+      final Finder row = find.text('Home 00, Work 00');
+      await tester.ensureVisible(row);
+      await tester.pump();
+      await tester.tap(row);
+      await settle(tester);
+      expect(find.byType(DuplicateReviewPage), findsOneWidget);
+
+      // A change in the vault (an edit from a card does the same) reloads
+      // the list behind the compare page.
+      final repo = await container.read(vaultRepositoryProvider.future);
+      final Future<void> saving =
+          repo.upsertSavedContact(person('z', 'Zed', '+15559999'));
+      await settle(tester);
+      await saving;
+      await settle(tester);
+
+      await tester
+          .tap(find.byKey(const ValueKey<String>('review-not-duplicate')));
+      // The row goes at once, before any further reload of the list.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(row, findsNothing);
+      await settle(tester);
+      expect(find.byType(DuplicateReviewPage), findsNothing);
+      expect(row, findsNothing);
+      expect(find.text('Home 01, Work 01'), findsOneWidget);
+      await finish(tester);
+    });
+
     testWidgets('two shared numbers make one row; a merge uses the saved copy',
         (WidgetTester tester) async {
       await openOrganize(tester, pairs: 1);
