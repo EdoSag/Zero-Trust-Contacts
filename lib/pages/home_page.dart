@@ -574,11 +574,27 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
+  /// The contacts with [ids] as the vault holds them now, in that order;
+  /// deleted ones are left out.
+  Future<List<VaultContact>> _currentContacts(List<String> ids) async {
+    final Map<String, VaultContact> byId = <String, VaultContact>{
+      for (final VaultContact c in await _vaultRepository.loadSavedContacts())
+        c.id: c,
+    };
+    return <VaultContact>[
+      for (final String id in ids)
+        if (byId[id] != null) byId[id]!,
+    ];
+  }
+
   /// The cards of the contacts in [group], to compare before deciding.
   Future<void> _reviewDuplicateGroup(ContactDuplicateGroup group) async {
     final DuplicateReviewResult? result = await Navigator.of(context)
         .push<DuplicateReviewResult>(MaterialPageRoute<DuplicateReviewResult>(
-      builder: (_) => DuplicateReviewPage(group: group),
+      builder: (_) => DuplicateReviewPage(
+        group: group,
+        loadCurrent: _currentContacts,
+      ),
     ));
     if (!mounted) return;
     switch (result) {

@@ -283,5 +283,60 @@ void main() {
       expect((await repo.loadSavedContacts()).length, 3);
       await finish(tester);
     });
+
+    testWidgets('two shared numbers make one row; a merge uses the saved copy',
+        (WidgetTester tester) async {
+      await openOrganize(tester, pairs: 1);
+      final repo = await container.read(vaultRepositoryProvider.future);
+      VaultContact twoPhones(String id, String name, {String company = ''}) =>
+          VaultContact.fromJson(<String, dynamic>{
+            'id': id,
+            'displayName': name,
+            'company': company,
+            'phones': <String>['+15557770001', '+15557770002'],
+            'createdAt': '2026-01-01T00:00:00Z',
+            'updatedAt': DateTime.now().toUtc().toIso8601String(),
+          });
+      Future<void> saving = Future.wait(<Future<void>>[
+        repo.upsertSavedContact(twoPhones('x', 'Twin one')),
+        repo.upsertSavedContact(twoPhones('y', 'Twin two')),
+      ]);
+      await settle(tester);
+      await saving;
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      final Finder row = find.textContaining('Twin one');
+      expect(row, findsOneWidget);
+
+      // Open the cards, then the contact changes behind the page (as an
+      // edit from its card does) and the other one is deleted elsewhere.
+      await tester.ensureVisible(row);
+      await tester.pump();
+      await tester.tap(row);
+      await settle(tester);
+      expect(find.byType(DuplicateReviewPage), findsOneWidget);
+      saving = repo.upsertSavedContact(
+          twoPhones('x', 'Twin one', company: 'Acme'));
+      await settle(tester);
+      await saving;
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey<String>('review-merge')));
+      await settle(tester);
+
+      final List<VaultContact> saved = await repo.loadSavedContacts();
+      final VaultContact merged = saved.singleWhere(
+          (VaultContact c) => c.phones.contains('+15557770001'));
+      expect(merged.company, 'Acme', reason: 'the edit is not overwritten');
+      expect(saved.length, 3);
+
+      // A stale group whose contact is gone merges nothing.
+      expect(
+        await tester.runAsync(() => repo.mergeDuplicateContacts(
+            <VaultContact>[merged, twoPhones('gone', 'Deleted')])),
+        isNull,
+      );
+      expect((await repo.loadSavedContacts()).length, 3);
+      await finish(tester);
+    });
   });
 }

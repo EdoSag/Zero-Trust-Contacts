@@ -11,14 +11,48 @@ enum DuplicateReviewResult { merge, notDuplicate }
 /// so the user can tell whether they are the same person before merging.
 ///
 /// Pops with the choice; the caller does the merge or the dismissal. Pops
-/// with null when the user only looked (or opened one of the contacts).
-class DuplicateReviewPage extends StatelessWidget {
-  const DuplicateReviewPage({super.key, required this.group});
+/// with null when the user only looked, or when opening a card left fewer
+/// than two contacts to compare.
+class DuplicateReviewPage extends StatefulWidget {
+  const DuplicateReviewPage({super.key, required this.group, this.loadCurrent});
 
   final ContactDuplicateGroup group;
 
+  /// Reads the contacts with the given ids as they are now (deleted ones
+  /// left out). Called after a card was opened, where the contact may have
+  /// been edited or deleted.
+  final Future<List<VaultContact>> Function(List<String> ids)? loadCurrent;
+
+  @override
+  State<DuplicateReviewPage> createState() => _DuplicateReviewPageState();
+}
+
+class _DuplicateReviewPageState extends State<DuplicateReviewPage> {
+  late List<VaultContact> _contacts = widget.group.contacts;
+
+  Future<void> _openContact(VaultContact contact) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ContactDetailPage(contact: contact),
+      ),
+    );
+    final Future<List<VaultContact>> Function(List<String>)? load =
+        widget.loadCurrent;
+    if (load == null || !mounted) return;
+    final List<VaultContact> now = await load(
+        _contacts.map((VaultContact c) => c.id).toList());
+    if (!mounted) return;
+    if (now.length < 2) {
+      // Nothing left to compare.
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _contacts = now);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ContactDuplicateGroup group = widget.group;
     final ThemeData theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.compareContacts)),
@@ -26,7 +60,7 @@ class DuplicateReviewPage extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: <Widget>[
           Text(
-            '${duplicateReasonLabel(group.reason)} (${group.contacts.length})',
+            '${duplicateReasonLabel(group.reason)} (${_contacts.length})',
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
@@ -36,8 +70,11 @@ class DuplicateReviewPage extends StatelessWidget {
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
-          for (final VaultContact contact in group.contacts) ...<Widget>[
-            _ContactCard(contact: contact),
+          for (final VaultContact contact in _contacts) ...<Widget>[
+            _ContactCard(
+              contact: contact,
+              onTap: () => _openContact(contact),
+            ),
             const SizedBox(height: 12),
           ],
         ],
@@ -81,9 +118,10 @@ class DuplicateReviewPage extends StatelessWidget {
 }
 
 class _ContactCard extends StatelessWidget {
-  const _ContactCard({required this.contact});
+  const _ContactCard({required this.contact, required this.onTap});
 
   final VaultContact contact;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -141,11 +179,7 @@ class _ContactCard extends StatelessWidget {
       key: ValueKey<String>('review-card-${contact.id}'),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.of(context).push<bool>(
-          MaterialPageRoute<bool>(
-            builder: (_) => ContactDetailPage(contact: contact),
-          ),
-        ),
+        onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
