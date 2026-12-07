@@ -533,10 +533,15 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// Takes [group] out of the list at once, so the list does not wait for
   /// (or jump on) the reload that follows.
+  ///
+  /// Matched by the ids of its contacts: the list may have been reloaded
+  /// (new group objects) while the compare page was open.
   void _hideDuplicateGroup(ContactDuplicateGroup group) {
+    final String key = DuplicateDismissals.keyOf(group);
     setState(() {
       _duplicateGroups = _duplicateGroups
-          .where((ContactDuplicateGroup g) => !identical(g, group))
+          .where((ContactDuplicateGroup g) =>
+              DuplicateDismissals.keyOf(g) != key)
           .toList();
     });
   }
