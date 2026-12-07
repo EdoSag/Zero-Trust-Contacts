@@ -22,6 +22,8 @@ import 'package:zerotrust_contacts/integrations/device_contacts_service.dart';
 import 'package:zerotrust_contacts/legacy/legacy_import_banner.dart';
 import 'package:zerotrust_contacts/pages/contact_detail_page.dart';
 import 'package:zerotrust_contacts/pages/create_contact_page.dart';
+import 'package:zerotrust_contacts/pages/duplicate_review_page.dart';
+import 'package:zerotrust_contacts/services/duplicate_dismissals.dart';
 import 'package:zerotrust_contacts/import/contact_import_planner.dart';
 import 'package:zerotrust_contacts/pages/import_contacts_page.dart';
 import 'package:zerotrust_contacts/pages/labels_page.dart';
@@ -290,7 +292,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
 
       final List<ContactDuplicateGroup> duplicates =
-          await _vaultRepository.findDuplicateGroups(saved);
+          DuplicateDismissals.visible(
+        await _vaultRepository.findDuplicateGroups(saved),
+        await _dismissals.load(),
+      );
       final ContactHealthSummary health =
           _vaultRepository.buildHealthSummary(saved);
       final Map<String, int> labelCounts = _vaultRepository.labelCounts(saved);
@@ -523,14 +528,67 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
+  late final DuplicateDismissals _dismissals =
+      DuplicateDismissals(ref.read(ztPreferencesStoreProvider));
+
+  /// Takes [group] out of the list at once, so the list does not wait for
+  /// (or jump on) the reload that follows.
+  void _hideDuplicateGroup(ContactDuplicateGroup group) {
+    setState(() {
+      _duplicateGroups = _duplicateGroups
+          .where((ContactDuplicateGroup g) => !identical(g, group))
+          .toList();
+    });
+  }
+
   Future<void> _mergeDuplicateGroup(ContactDuplicateGroup group) async {
+    _hideDuplicateGroup(group);
     final VaultContact? merged =
         await _vaultRepository.mergeDuplicateContacts(group.contacts);
-    if (merged != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.mergedDuplicatesInto(merged.displayName))),
-      );
-      await _loadContacts();
+    if (!mounted) return;
+    if (merged != null) {
+      _snack(currentL10n.mergedDuplicatesInto(merged.displayName));
+    }
+    // Quiet: a loading spinner would replace the list and send it back to
+    // the top, which hurts in a long list of duplicates.
+    await _loadContacts(quiet: true);
+  }
+
+  /// "Not a duplicate": the suggestion leaves the list and stays away.
+  Future<void> _dismissDuplicateGroup(ContactDuplicateGroup group) async {
+    _hideDuplicateGroup(group);
+    await _dismissals.dismiss(
+      group,
+      existingIds: _savedContacts.map((VaultContact c) => c.id).toSet(),
+    );
+    if (!mounted) return;
+    _snack(
+      currentL10n.removedFromDuplicates,
+      action: SnackBarAction(
+        label: currentL10n.undo,
+        onPressed: () async {
+          await _dismissals.restore(group);
+          if (mounted) await _loadContacts(quiet: true);
+        },
+      ),
+    );
+  }
+
+  /// The cards of the contacts in [group], to compare before deciding.
+  Future<void> _reviewDuplicateGroup(ContactDuplicateGroup group) async {
+    final DuplicateReviewResult? result = await Navigator.of(context)
+        .push<DuplicateReviewResult>(MaterialPageRoute<DuplicateReviewResult>(
+      builder: (_) => DuplicateReviewPage(group: group),
+    ));
+    if (!mounted) return;
+    switch (result) {
+      case DuplicateReviewResult.merge:
+        await _mergeDuplicateGroup(group);
+      case DuplicateReviewResult.notDuplicate:
+        await _dismissDuplicateGroup(group);
+      case null:
+        // A contact may have been edited or deleted from its card.
+        await _loadContacts(quiet: true);
     }
   }
 
@@ -1424,8 +1482,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                   else
                     ..._duplicateGroups.map((ContactDuplicateGroup group) {
                       return ListTile(
+                        key: ValueKey<String>(
+                            'duplicate-${DuplicateDismissals.keyOf(group)}-${group.reason}'),
                         dense: true,
                         contentPadding: EdgeInsets.zero,
+                        onTap: () => _reviewDuplicateGroup(group),
                         leading: const Icon(Icons.merge_type_outlined),
                         title: Text(
                           '${duplicateReasonLabel(group.reason)} (${group.contacts.length})',
@@ -1437,9 +1498,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        trailing: TextButton(
-                          onPressed: () => _mergeDuplicateGroup(group),
-                          child: Text(context.l10n.merge),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            TextButton(
+                              onPressed: () => _mergeDuplicateGroup(group),
+                              child: Text(context.l10n.merge),
+                            ),
+                            IconButton(
+                              tooltip: context.l10n.notADuplicate,
+                              icon: const Icon(Icons.close),
+                              onPressed: () => _dismissDuplicateGroup(group),
+                            ),
+                          ],
                         ),
                       );
                     }),
