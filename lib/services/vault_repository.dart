@@ -613,7 +613,9 @@ class VaultRepository {
 
       final List<String> sortedIds =
           uniqueContacts.map((VaultContact e) => e.id).toList()..sort();
-      final String dedupeKey = '${entry.key}:${sortedIds.join(',')}';
+      // One suggestion per set of people: two contacts that share two
+      // numbers (or a number and a name) are listed once, not twice.
+      final String dedupeKey = sortedIds.join(',');
       if (!seenGroupKeys.add(dedupeKey)) {
         continue;
       }
@@ -641,12 +643,25 @@ class VaultRepository {
     if (duplicates.isEmpty) {
       return null;
     }
+    // Merge what the vault holds now, not the copies the screen was showing:
+    // a contact may have been edited or deleted since the list was built.
+    final List<VaultContact> saved = await loadSavedContacts();
+    final Map<String, VaultContact> current = <String, VaultContact>{
+      for (final VaultContact item in saved) item.id: item,
+    };
+    final Set<String> seen = <String>{};
+    duplicates = <VaultContact>[
+      for (final VaultContact dup in duplicates)
+        if (current.containsKey(dup.id) && seen.add(dup.id)) current[dup.id]!,
+    ];
+    if (duplicates.length < 2) {
+      return null;
+    }
     VaultContact merged = duplicates.first;
     for (int i = 1; i < duplicates.length; i += 1) {
       merged = merged.mergeWith(duplicates[i]);
     }
 
-    final List<VaultContact> saved = await loadSavedContacts();
     saved.removeWhere((VaultContact item) =>
         duplicates.any((VaultContact dup) => dup.id == item.id));
     saved.add(merged);

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_l10n.dart';
 
 // ignore_for_file: type=lint
@@ -2013,4 +2012,16 @@ class AppL10nEn extends AppL10n {
   @override
   String get desktopAppsPrivacy =>
       'Only computers on a local network (home or office Wi-Fi) are answered, only with the password, and only to read. Traffic is encrypted with this phone\'s own certificate. A computer keeps the copy it last read, unencrypted, in its contacts app: turn this on only for computers you trust. Blocked contacts, the trash and shared address books are not shared.';
+
+  @override
+  String get notADuplicate => 'Not a duplicate';
+
+  @override
+  String get removedFromDuplicates => 'Removed from the duplicates list';
+
+  @override
+  String get compareContacts => 'Compare contacts';
+
+  @override
+  String get tapACardToOpen => 'Tap a card to open that contact.';
 }

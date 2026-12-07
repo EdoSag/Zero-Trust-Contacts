@@ -3246,6 +3246,30 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Only computers on a local network (home or office Wi-Fi) are answered, only with the password, and only to read. Traffic is encrypted with this phone\'s own certificate. A computer keeps the copy it last read, unencrypted, in its contacts app: turn this on only for computers you trust. Blocked contacts, the trash and shared address books are not shared.'**
   String get desktopAppsPrivacy;
+
+  /// No description provided for @notADuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a duplicate'**
+  String get notADuplicate;
+
+  /// No description provided for @removedFromDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from the duplicates list'**
+  String get removedFromDuplicates;
+
+  /// No description provided for @compareContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare contacts'**
+  String get compareContacts;
+
+  /// No description provided for @tapACardToOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a card to open that contact.'**
+  String get tapACardToOpen;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

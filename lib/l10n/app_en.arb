@@ -1272,5 +1272,9 @@
   "desktopAppsHowTo": "In your contacts app, add a CardDAV account (Thunderbird: New Address Book, Add CardDAV Address Book; Apple Contacts: Add Account, Other Contacts Account, CardDAV, Manual) with this address, user name and password. The app warns that the certificate isn't trusted: check that its fingerprint matches the one above, then trust it. The computer and phone must be on the same Wi-Fi, and the computer refreshes while ZT Contacts is open and unlocked.",
   "desktopAppsNewPassword": "Make a new password",
   "desktopAppsNewPasswordHint": "Computers using the old one lose access",
-  "desktopAppsPrivacy": "Only computers on a local network (home or office Wi-Fi) are answered, only with the password, and only to read. Traffic is encrypted with this phone's own certificate. A computer keeps the copy it last read, unencrypted, in its contacts app: turn this on only for computers you trust. Blocked contacts, the trash and shared address books are not shared."
+  "desktopAppsPrivacy": "Only computers on a local network (home or office Wi-Fi) are answered, only with the password, and only to read. Traffic is encrypted with this phone's own certificate. A computer keeps the copy it last read, unencrypted, in its contacts app: turn this on only for computers you trust. Blocked contacts, the trash and shared address books are not shared.",
+  "notADuplicate": "Not a duplicate",
+  "removedFromDuplicates": "Removed from the duplicates list",
+  "compareContacts": "Compare contacts",
+  "tapACardToOpen": "Tap a card to open that contact."
 }
