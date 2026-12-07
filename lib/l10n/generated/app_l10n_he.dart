@@ -163,6 +163,23 @@ class AppL10nHe extends AppL10n {
   String get moveToTrash => 'העברה לאשפה';
 
   @override
+  String get ringtoneAndVibration => 'רינגטון ורטט';
+
+  @override
+  String get couldNotOpenZtPhone => 'לא ניתן לפתוח את ZT Phone.';
+
+  @override
+  String get messageSecurely => 'הודעה מאובטחת';
+
+  @override
+  String messageSecurelyNumber(String number) {
+    return 'הודעה מאובטחת ל־$number ב־ZT Messages';
+  }
+
+  @override
+  String get couldNotOpenZtMessages => 'לא ניתן לפתוח את ZT Messages.';
+
+  @override
   String get blocked => 'חסום';
 
   @override
@@ -1977,4 +1994,16 @@ class AppL10nHe extends AppL10n {
   @override
   String get desktopAppsPrivacy =>
       'רק מחשבים ברשת מקומית (Wi-Fi בבית או במשרד) מקבלים תשובה, רק עם הסיסמה, ורק לקריאה. התעבורה מוצפנת עם אישור של הטלפון הזה. מחשב שומר את העותק האחרון שקרא, בלי הצפנה, באפליקציית אנשי הקשר שלו: כדאי להפעיל רק למחשבים שסומכים עליהם. אנשי קשר חסומים, סל המחזור וספרי כתובות משותפים לא משותפים.';
+
+  @override
+  String get notADuplicate => 'לא כפילות';
+
+  @override
+  String get removedFromDuplicates => 'הוסר מרשימת הכפילויות';
+
+  @override
+  String get compareContacts => 'השוואת אנשי קשר';
+
+  @override
+  String get tapACardToOpen => 'אפשר להקיש על כרטיס כדי לפתוח את איש הקשר.';
 }

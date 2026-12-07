@@ -165,6 +165,23 @@ class AppL10nEn extends AppL10n {
   String get moveToTrash => 'Move to trash';
 
   @override
+  String get ringtoneAndVibration => 'Ringtone and vibration';
+
+  @override
+  String get couldNotOpenZtPhone => 'Couldn\'t open ZT Phone.';
+
+  @override
+  String get messageSecurely => 'Message securely';
+
+  @override
+  String messageSecurelyNumber(String number) {
+    return 'Message $number securely in ZT Messages';
+  }
+
+  @override
+  String get couldNotOpenZtMessages => 'Couldn\'t open ZT Messages.';
+
+  @override
   String get blocked => 'Blocked';
 
   @override
@@ -1995,4 +2012,16 @@ class AppL10nEn extends AppL10n {
   @override
   String get desktopAppsPrivacy =>
       'Only computers on a local network (home or office Wi-Fi) are answered, only with the password, and only to read. Traffic is encrypted with this phone\'s own certificate. A computer keeps the copy it last read, unencrypted, in its contacts app: turn this on only for computers you trust. Blocked contacts, the trash and shared address books are not shared.';
+
+  @override
+  String get notADuplicate => 'Not a duplicate';
+
+  @override
+  String get removedFromDuplicates => 'Removed from the duplicates list';
+
+  @override
+  String get compareContacts => 'Compare contacts';
+
+  @override
+  String get tapACardToOpen => 'Tap a card to open that contact.';
 }

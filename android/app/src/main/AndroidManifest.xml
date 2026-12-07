@@ -20,6 +20,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     
     <application
+        android:allowBackup="false"
         android:supportsRtl="true"
         android:label="ZT Contacts"
         android:name="${applicationName}"
@@ -229,6 +230,14 @@
 
         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- ZT Messages' private chat with a number ("Message securely"). -->
+        <intent>
+            <action android:name="dev.sagron.zerotrustmessages.CHAT_NUMBER"/>
+        </intent>
+        <!-- ZT Phone's page for a contact's ringtone and vibration. -->
+        <intent>
+            <action android:name="dev.sagron.zerotrustphone.CONTACT_CALL_SETTINGS"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.SENDTO"/>
             <data android:scheme="mailto"/>

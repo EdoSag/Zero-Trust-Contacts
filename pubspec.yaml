@@ -1,7 +1,7 @@
 name: zerotrust_contacts
 description: "Zero-Trust Contacts: an end-to-end encrypted address book."
 publish_to: none
-version: 1.9.0+24
+version: 1.12.0+28
 
 environment:
   sdk: ^3.9.0
@@ -25,15 +25,15 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      # The v1.0.1 tag's commit. zt_sharing_ui reaches the core by this
+      # The Core 1.3.0 commit. zt_sharing_ui reaches the core by this
       # commit, and pub needs both to name the core the same way.
-      ref: a27adea1a4a36959fc7bdbf10dc903fcd1f30b45
+      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
   # The shared invite, join and people screens (shared address books, C11).
   zt_sharing_ui:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_sharing_ui
-      ref: v1.0.1
+      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
   flutter_riverpod: ^3.5.0
   supabase_flutter: ^2.9.0
   # Reset links from account emails (EmailLinks).
@@ -67,7 +67,7 @@ dev_dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_release_checks
-      ref: v1.0.1
+      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0

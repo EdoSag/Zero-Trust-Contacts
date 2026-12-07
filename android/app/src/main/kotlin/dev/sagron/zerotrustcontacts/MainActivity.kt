@@ -93,6 +93,48 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                         result.success(null)
                     }
+                    "ztMessages.available" ->
+                        result.success(ztMessagesIntent("").let {
+                            packageManager.resolveActivity(it, 0) != null
+                        })
+                    "ztMessages.chat" -> {
+                        val number = call.argument<String>("number")?.trim()
+                        if (number.isNullOrEmpty()) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        result.success(
+                            try {
+                                startActivity(ztMessagesIntent(number))
+                                true
+                            } catch (_: Exception) {
+                                // ZT Messages was removed meanwhile, or is
+                                // an older version without private chat.
+                                false
+                            }
+                        )
+                    }
+                    "phoneCallSettings.available" ->
+                        result.success(phoneCallSettingsIntent("").let {
+                            packageManager.resolveActivity(it, 0) != null
+                        })
+                    "phoneCallSettings.open" -> {
+                        val contactId = call.argument<String>("contactId")
+                        if (contactId.isNullOrBlank()) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        result.success(
+                            try {
+                                startActivity(phoneCallSettingsIntent(contactId))
+                                true
+                            } catch (_: Exception) {
+                                // ZT Phone was removed meanwhile, or is an
+                                // older version without this page.
+                                false
+                            }
+                        )
+                    }
                     "launchDialer" -> {
                         val phoneNumber = call.argument<String>("phoneNumber")
                         if (phoneNumber.isNullOrBlank()) {
@@ -1003,6 +1045,24 @@ class MainActivity : FlutterFragmentActivity() {
         }
         return numbers.toList()
     }
+
+    /**
+     * ZT Phone's page for one contact's ringtone and vibration. Sent to
+     * ZT Phone only (by package), with nothing but the contact's id.
+     */
+    private fun phoneCallSettingsIntent(contactId: String): Intent =
+        Intent("dev.sagron.zerotrustphone.CONTACT_CALL_SETTINGS")
+            .setPackage("dev.sagron.zerotrustphone")
+            .putExtra("contactId", contactId)
+
+    /**
+     * ZT Messages' private chat with [number] ("Message securely"). Sent
+     * to ZT Messages only (by package), with nothing but the number.
+     */
+    private fun ztMessagesIntent(number: String): Intent =
+        Intent("dev.sagron.zerotrustmessages.CHAT_NUMBER")
+            .setPackage("dev.sagron.zerotrustmessages")
+            .putExtra("number", number)
 
     private fun launchDialer(phoneNumber: String) {
         val intent = Intent(

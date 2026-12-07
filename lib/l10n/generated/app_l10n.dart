@@ -391,6 +391,36 @@ abstract class AppL10n {
   /// **'Move to trash'**
   String get moveToTrash;
 
+  /// No description provided for @ringtoneAndVibration.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtone and vibration'**
+  String get ringtoneAndVibration;
+
+  /// No description provided for @couldNotOpenZtPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open ZT Phone.'**
+  String get couldNotOpenZtPhone;
+
+  /// No description provided for @messageSecurely.
+  ///
+  /// In en, this message translates to:
+  /// **'Message securely'**
+  String get messageSecurely;
+
+  /// No description provided for @messageSecurelyNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Message {number} securely in ZT Messages'**
+  String messageSecurelyNumber(String number);
+
+  /// No description provided for @couldNotOpenZtMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open ZT Messages.'**
+  String get couldNotOpenZtMessages;
+
   /// No description provided for @blocked.
   ///
   /// In en, this message translates to:
@@ -3216,6 +3246,30 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Only computers on a local network (home or office Wi-Fi) are answered, only with the password, and only to read. Traffic is encrypted with this phone\'s own certificate. A computer keeps the copy it last read, unencrypted, in its contacts app: turn this on only for computers you trust. Blocked contacts, the trash and shared address books are not shared.'**
   String get desktopAppsPrivacy;
+
+  /// No description provided for @notADuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a duplicate'**
+  String get notADuplicate;
+
+  /// No description provided for @removedFromDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from the duplicates list'**
+  String get removedFromDuplicates;
+
+  /// No description provided for @compareContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare contacts'**
+  String get compareContacts;
+
+  /// No description provided for @tapACardToOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a card to open that contact.'**
+  String get tapACardToOpen;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
