@@ -4,11 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthState, User;
 import 'package:zero_trust_core/zero_trust_core.dart';
-import 'package:zerotrust_contacts/app/auth_providers.dart';
 import 'package:zerotrust_contacts/app/providers.dart';
 import 'package:zerotrust_contacts/legacy/legacy_contacts_crypto.dart';
+import 'package:zerotrust_contacts/linked/linked_apps.dart';
 import 'package:zerotrust_contacts/main.dart';
 import 'package:zerotrust_contacts/models/vault_contact.dart';
 import 'package:zerotrust_contacts/pages/contact_detail_page.dart';
@@ -28,57 +27,34 @@ const String legacySalt = 'AAECAwQFBgcICQoLDA0ODw';
 final Uint8List onePixelPng = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
-class FakeUser extends Notifier<User?> {
-  @override
-  User? build() => null;
-
-  void set(String? email) => state = email == null
-      ? null
-      : User(
-          id: email,
-          appMetadata: const <String, dynamic>{},
-          userMetadata: const <String, dynamic>{},
-          aud: 'authenticated',
-          createdAt: '2026-11-09T00:00:00Z',
-          email: email,
-        );
-}
-
-final NotifierProvider<FakeUser, User?> fakeUserProvider =
-    NotifierProvider<FakeUser, User?>(FakeUser.new);
-
 void main() {
   late ProviderContainer container;
   late FakeAccountBackend backend;
   late FakeLegacySource legacy;
   late InMemoryAttachmentBackend files;
+  late FakeSyncBackend server;
 
   setUp(() {
     legacy = FakeLegacySource();
     files = InMemoryAttachmentBackend();
+    server = FakeSyncBackend();
     container = ProviderContainer(
       // A locked vault is an error by design; don't retry it on a timer.
       retry: (int _, Object __) => null,
       overrides: [
         ...contactsTestOverrides(
-          server: FakeSyncBackend(),
+          server: server,
           deviceId: 'test-device',
           legacySource: (_) => legacy,
           attachmentServer: files,
         ),
-        authStateChangesProvider
-            .overrideWith((ref) => const Stream<AuthState>.empty()),
-        currentUserProvider.overrideWith((ref) => ref.watch(fakeUserProvider)),
         accountServiceProvider.overrideWith(
           (ref) => AccountService(backend,
               params: testKdf, legacyParams: testKdf),
         ),
       ],
     );
-    backend = FakeAccountBackend(
-      onUserChanged: (String? email) =>
-          container.read(fakeUserProvider.notifier).set(email),
-    );
+    backend = FakeAccountBackend();
   });
 
   tearDown(() => container.dispose());
@@ -100,6 +76,10 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container, child: const ZeroTrustContactsApp()));
     await tester.pump(); // translations load
+    // The gate looks up whether this phone had an account.
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
   }
 
   Future<void> confirmRecoveryKey(WidgetTester tester) async {
@@ -281,6 +261,41 @@ void main() {
   }
 
   testWidgets(
+      'use without an account: contacts stay on the phone, nothing reaches '
+      'the server', (WidgetTester tester) async {
+    // A phone that never had an account.
+    (container.read(ztPreferencesStoreProvider) as InMemoryPreferencesStore)
+        .values
+        .remove('had_account');
+    await pumpApp(tester);
+    await tester
+        .tap(find.widgetWithText(FilledButton, 'Use without an account'));
+    await settle(tester);
+
+    expect(find.text('Bring your Google contacts'), findsOneWidget);
+    expect(
+        (container.read(vaultControllerProvider) as VaultUnlocked).local, isTrue);
+    expect(backend.currentUserId, isNull);
+    expect(backend.authPasswords, isEmpty);
+    expect(container.read(linkedKeysProvider), isEmpty,
+        reason: 'no other apps to show');
+
+    final repo = await container.read(vaultRepositoryProvider.future);
+    final Future<void> saving = repo.upsertSavedContact(contact('c1', 'Ada'));
+    await settle(tester);
+    await saving;
+    expect(find.text('Ada'), findsWidgets);
+    expect(server.rows, isEmpty, reason: 'nothing leaves the phone');
+
+    // Nothing locks this vault by itself (no screen lock, no passcode), so
+    // stop the idle timer instead of locking before the app closes.
+    await tester.runAsync(
+        () => container.read(ztAutoLockProvider.notifier).set(null));
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets(
       'never-upgraded pre-core account is refused without sending the raw '
       'password (Z21)', (WidgetTester tester) async {
     backend.authPasswords[email] = password;
@@ -293,7 +308,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await settle(tester);
 
-    expect(container.read(currentUserProvider), isNull);
+    expect(backend.currentUserId, isNull);
     expect(backend.authPasswords[email], password,
         reason: 'nothing was changed on the server');
   });
@@ -322,7 +337,7 @@ void main() {
     await settle(tester);
     // Already upgraded: no new recovery key, straight into the app.
     expect(find.text('Save your recovery key'), findsNothing);
-    expect(container.read(currentUserProvider)?.email, email);
+    expect(backend.currentEmail, email);
 
     // This phone never had Contacts, so the old key needs the password.
     expect(find.text('Bring over your contacts from before the update'),

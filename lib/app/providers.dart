@@ -16,8 +16,9 @@ final localVaultFileProvider = FutureProvider<LocalVaultFile>((ref) async {
   final Uint8List? unlocked = ref.watch(_appKeyProvider);
   if (unlocked == null) throw const VaultIsLocked();
   final Uint8List appKey = Uint8List.fromList(unlocked);
-  final String? userId = ref.watch(accountServiceProvider).currentUserId;
-  if (userId == null) throw StateError('Not signed in');
+  // The account, or this device's own address book without one.
+  final String? userId = ref.watch(ztVaultOwnerProvider);
+  if (userId == null) throw const VaultIsLocked();
   try {
     final SealedLocalVaultFile file =
         await SealedLocalVaultFile.open(appKey: appKey, userId: userId);

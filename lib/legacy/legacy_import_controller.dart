@@ -57,7 +57,9 @@ class LegacyImportController extends Notifier<LegacyImportStatus> {
   Future<int> _run(String? password) async {
     final VaultState vault = ref.read(vaultControllerProvider);
     final String? userId = ref.read(accountServiceProvider).currentUserId;
-    if (vault is! VaultUnlocked || userId == null) return 0;
+    // Contacts from before the update belong to an account: nothing to
+    // bring over into contacts kept on this device only.
+    if (vault is! VaultUnlocked || vault.local || userId == null) return 0;
     final bool preCore = vault.legacyKey != null;
     final LegacyContactsSource source;
     final VaultRepository repo;

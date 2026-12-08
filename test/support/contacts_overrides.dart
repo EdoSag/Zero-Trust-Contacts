@@ -20,13 +20,21 @@ List<Override> contactsTestOverrides({
   LegacyContactsSource Function(String userId)? legacySource,
   AttachmentBackend? attachmentServer,
   BirthdayNotifier? birthdayNotifier,
+  bool hadAccount = true,
 }) =>
     <Override>[
       ztAppConfigProvider.overrideWithValue(contactsAppConfig),
       ztSyncBackendProvider.overrideWithValue(server),
       ztDeviceIdStoreProvider
           .overrideWithValue(InMemoryDeviceIdStore()..id = deviceId),
-      ztPreferencesStoreProvider.overrideWithValue(InMemoryPreferencesStore()),
+      // A phone that had an account before shows the sign-in form first;
+      // a new one first offers to use Contacts without an account.
+      ztPreferencesStoreProvider.overrideWithValue(InMemoryPreferencesStore()
+        ..values.addAll({if (hadAccount) 'had_account': 'true'})),
+      // The key store of a phone with no screen lock: "Use without an
+      // account" works, and its key lasts as long as these overrides do.
+      ztLocalVaultProvider.overrideWithValue(
+          LocalVault(keyStore: InMemoryLocalVaultKeyStore(), params: testKdf)),
       ztLocalStoreProvider.overrideWith((ref) async {
         final appKey = ref.watch(vaultControllerProvider
             .select((v) => v is VaultUnlocked ? v.appKey : null));
