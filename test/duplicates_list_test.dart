@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 import 'package:zero_trust_core/zero_trust_core.dart';
-import 'package:zerotrust_contacts/app/auth_providers.dart';
 import 'package:zerotrust_contacts/app/providers.dart';
 import 'package:zerotrust_contacts/main.dart';
 import 'package:zerotrust_contacts/models/vault_contact.dart';
@@ -11,7 +9,7 @@ import 'package:zerotrust_contacts/pages/contact_detail_page.dart';
 import 'package:zerotrust_contacts/pages/duplicate_review_page.dart';
 import 'package:zerotrust_contacts/services/duplicate_dismissals.dart';
 
-import 'app_test.dart' show email, fakeUserProvider, password;
+import 'app_test.dart' show email, password;
 import 'support/contacts_overrides.dart';
 import 'support/fake_account_backend.dart';
 import 'support/fake_sync_backend.dart';
@@ -83,20 +81,13 @@ void main() {
         overrides: [
           ...contactsTestOverrides(
               server: FakeSyncBackend(), deviceId: 'test-device'),
-          authStateChangesProvider
-              .overrideWith((ref) => const Stream<AuthState>.empty()),
-          currentUserProvider
-              .overrideWith((ref) => ref.watch(fakeUserProvider)),
           accountServiceProvider.overrideWith(
             (ref) => AccountService(backend,
                 params: testKdf, legacyParams: testKdf),
           ),
         ],
       );
-      backend = FakeAccountBackend(
-        onUserChanged: (String? email) =>
-            container.read(fakeUserProvider.notifier).set(email),
-      );
+      backend = FakeAccountBackend();
     });
 
     tearDown(() => container.dispose());
@@ -117,6 +108,10 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(UncontrolledProviderScope(
           container: container, child: const ZeroTrustContactsApp()));
+      await tester.pump();
+      // The gate looks up whether this phone had an account.
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
       await tester.tap(find.text('Create a Zero-Trust account'));
       await tester.pump();

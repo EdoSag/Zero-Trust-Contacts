@@ -357,7 +357,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         case IncomingOpenPage(:final String target):
           await _openTarget(target);
         case IncomingJoinLink(:final String link):
-          await joinSharedBook(context, initialLink: link);
+          if (ref.read(ztLocalVaultOpenProvider)) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(ZtL10n.of(context).errNeedsAccount)));
+          } else {
+            await joinSharedBook(context, initialLink: link);
+          }
         case IncomingTextPick():
           final String? picked = await navigator.push<String>(
             MaterialPageRoute<String>(
@@ -1358,7 +1363,10 @@ class _HomePageState extends ConsumerState<HomePage> {
             ),
           ),
           const SizedBox(height: 12),
-          Card(child: _buildSharedBooksTile()),
+          // Shared address books go through the account: not for
+          // contacts kept on this device only.
+          if (!ref.watch(ztLocalVaultOpenProvider))
+            Card(child: _buildSharedBooksTile()),
           if (QrScanPage.isSupported) ...[
             const SizedBox(height: 12),
             Card(

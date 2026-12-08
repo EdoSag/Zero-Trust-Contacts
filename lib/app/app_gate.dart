@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_contacts/linked/linked_apps.dart';
-import 'package:zerotrust_contacts/app/auth_providers.dart';
 import 'package:zerotrust_contacts/app/providers.dart';
 import 'package:zerotrust_contacts/carddav/carddav_bridge.dart';
 import 'package:zerotrust_contacts/legacy/legacy_import_controller.dart';
@@ -12,133 +11,39 @@ import 'package:zerotrust_contacts/services/vault_repository.dart';
 import 'package:zerotrust_contacts/l10n/l10n.dart';
 import 'email_links.dart';
 
-/// Routes between the shared account screens and the address book.
+/// The shared account gate ([ZtAccountGate]) around the address book.
 ///
-/// Signed out: sign in or create an account. Signed in but locked (cold
-/// start, auto-lock): unlock with the account password or biometrics. A new
-/// recovery key is always shown, and confirmed, before the vault opens.
-class AppGate extends ConsumerStatefulWidget {
+/// With an account: sign in, unlock with the password or biometrics,
+/// recovery key first. Without one ("Use without an account"): the contacts
+/// stay on this device under a key made on the device, and unlock with the
+/// phone's screen lock or the app passcode. Signing in later offers to move
+/// them into the account.
+class AppGate extends ConsumerWidget {
   const AppGate({super.key});
 
-  @override
-  ConsumerState<AppGate> createState() => _AppGateState();
-}
-
-class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
-  /// Stays on the sign-in screen until it hands back a result, even though
-  /// Supabase reports the session a moment earlier.
-  late bool _signingIn = ref.read(currentUserProvider) == null;
-  UnlockResult? _awaitingRecoveryKey;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  /// A key still waiting behind the recovery-key screen is zeroed when the
-  /// app leaves the foreground, so coming back asks for the password.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      final UnlockResult? pending = _awaitingRecoveryKey;
-      if (pending != null) {
-        pending.dek.fillRange(0, pending.dek.length, 0);
-        setState(() => _awaitingRecoveryKey = null);
-      }
-    }
-  }
-
-  void _onUnlocked(UnlockResult result) {
-    if (result.newRecoveryKey != null) {
-      setState(() {
-        _signingIn = false;
-        _awaitingRecoveryKey = result;
-      });
+  /// Derives the keys of the sibling apps whose items a contact's timeline
+  /// shows (ZT Phone, Calendar, Tasks; read only) while the account key is
+  /// at hand. Contacts kept on this device only have no other apps to show.
+  static Future<void> _beforeOpen(WidgetRef ref, UnlockResult result) async {
+    final LinkedKeys linked = ref.read(linkedKeysProvider.notifier);
+    if (result.local) {
+      linked.clear();
       return;
     }
-    setState(() => _signingIn = false);
-    _unlock(result);
+    await linked.deriveFrom(result.dek).catchError((Object _) {});
   }
-
-  /// Opens the vault, and derives the keys of the sibling apps whose items
-  /// a contact's timeline shows (ZT Phone, Calendar, Tasks; read only)
-  /// while the account key is at hand.
-  void _unlock(UnlockResult result) {
-    ref
-        .read(linkedKeysProvider.notifier)
-        .deriveFrom(result.dek)
-        .catchError((Object _) {})
-        .whenComplete(() => ref
-            .read(vaultControllerProvider.notifier)
-            .unlock(result.dek, legacyDek: result.legacyDek));
-  }
-
-  void _forgotPassword() => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => ZtForgotPasswordScreen(redirectTo: EmailLinks.passwordReset)));
 
   @override
-  Widget build(BuildContext context) {
-    ref.listen(vaultControllerProvider, (_, VaultState next) {
-      // Don't leave a contact or settings page open over a locked vault.
-      if (next is VaultLocked) {
-        Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
-      }
-    });
-    ref.listen(currentUserProvider, (_, user) {
-      if (user == null) {
-        // The copy in the phone's contacts goes with the account.
-        ref.read(phoneSyncProvider.notifier).signedOut().ignore();
-        ref.read(vaultControllerProvider.notifier).lock();
-        setState(() => _signingIn = true);
-      }
-    });
-
-    final UnlockResult? pending = _awaitingRecoveryKey;
-    if (pending != null) {
-      return ZtRecoveryKeyScreen(
-        recoveryKey: pending.newRecoveryKey!,
-        onDone: () {
-          setState(() => _awaitingRecoveryKey = null);
-          _unlock(pending);
-        },
-      );
-    }
-
-    if (ref.watch(passwordRecoveryProvider)) {
-      return ZtResetPasswordScreen(
-        onUnlocked: (UnlockResult result) {
-          ref.read(passwordRecoveryProvider.notifier).done();
-          _onUnlocked(result);
-        },
-      );
-    }
-
-    final user = ref.watch(currentUserProvider);
-    if (user == null || _signingIn) {
-      return ZtSignInScreen(
-          emailRedirectTo: EmailLinks.confirmed,
-          onUnlocked: _onUnlocked, onForgotPassword: _forgotPassword);
-    }
-
-    if (ref.watch(vaultControllerProvider) is VaultLocked) {
-      return ZtUnlockScreen(
-        email: user.email,
-        onUnlocked: _onUnlocked,
-        onSignOut: () => ref.read(accountServiceProvider).signOut(),
-        onForgotPassword: _forgotPassword,
-      );
-    }
-
+  Widget build(BuildContext context, WidgetRef ref) {
     // Touches count as activity for auto-lock: see ZeroTrustContactsApp.
-    return const _ContactsHome();
+    return ZtAccountGate(
+      emailRedirectTo: EmailLinks.confirmed,
+      passwordResetRedirectTo: EmailLinks.passwordReset,
+      beforeOpen: (UnlockResult result) => _beforeOpen(ref, result),
+      // The copy in the phone's contacts goes with the account.
+      onSignedOut: () => ref.read(phoneSyncProvider.notifier).signedOut().ignore(),
+      home: (_) => const _ContactsHome(),
+    );
   }
 }
 
