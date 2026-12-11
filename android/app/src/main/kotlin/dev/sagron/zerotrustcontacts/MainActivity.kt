@@ -155,71 +155,43 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(true)
                     }
 
+                    // Everything that reads the phone's contacts runs off the main
+                    // thread: the contacts database can be busy for seconds (another
+                    // app saving, or this app writing its own copies), and waiting for
+                    // it on the main thread shows "isn't responding".
                     "getDeviceContacts" -> {
                         val selectedAccount = call.argument<String>("selectedAccount")
-                        try {
-                            result.success(getDeviceContacts(selectedAccount))
-                        } catch (error: SecurityException) {
-                            result.error(
-                                "permission_denied",
-                                "Contacts permission is required to read contacts.",
-                                null,
-                            )
-                        } catch (error: Exception) {
-                            result.error(
-                                "contacts_read_failed",
-                                error.localizedMessage,
-                                null,
-                            )
-                        }
+                        inBackground(
+                            result,
+                            "Contacts permission is required to read contacts.",
+                            "contacts_read_failed",
+                        ) { getDeviceContacts(selectedAccount) }
                     }
 
                     "getContactSourceStats" -> {
                         val selectedAccount = call.argument<String>("selectedAccount")
-                        try {
-                            result.success(getContactSourceStats(selectedAccount))
-                        } catch (error: SecurityException) {
-                            result.error(
-                                "permission_denied",
-                                "Contacts permission is required to read contact sources.",
-                                null,
-                            )
-                        } catch (error: Exception) {
-                            result.error(
-                                "contacts_stats_failed",
-                                error.localizedMessage,
-                                null,
-                            )
-                        }
+                        inBackground(
+                            result,
+                            "Contacts permission is required to read contact sources.",
+                            "contacts_stats_failed",
+                        ) { getContactSourceStats(selectedAccount) }
                     }
 
                     "getImportAccounts" -> {
                         val accountType = call.argument<String>("accountType") ?: googleAccountType
-                        try {
-                            result.success(getImportAccounts(accountType))
-                        } catch (error: SecurityException) {
-                            result.error(
-                                "permission_denied",
-                                "Contacts permission is required to list accounts.",
-                                null,
-                            )
-                        } catch (error: Exception) {
-                            result.error("accounts_read_failed", error.localizedMessage, null)
-                        }
+                        inBackground(
+                            result,
+                            "Contacts permission is required to list accounts.",
+                            "accounts_read_failed",
+                        ) { getImportAccounts(accountType) }
                     }
 
                     "getAllImportAccounts" -> {
-                        try {
-                            result.success(getAllImportAccounts())
-                        } catch (error: SecurityException) {
-                            result.error(
-                                "permission_denied",
-                                "Contacts permission is required to list accounts.",
-                                null,
-                            )
-                        } catch (error: Exception) {
-                            result.error("accounts_read_failed", error.localizedMessage, null)
-                        }
+                        inBackground(
+                            result,
+                            "Contacts permission is required to list accounts.",
+                            "accounts_read_failed",
+                        ) { getAllImportAccounts() }
                     }
 
                     "getSimContacts" -> {
@@ -277,11 +249,14 @@ class MainActivity : FlutterFragmentActivity() {
                         // Every number, email and address of one phone-only contact,
                         // for ZT Keyboard's picker (C-8).
                         val id = call.argument<String>("id")?.toLongOrNull()
-                        try {
-                            result.success(id?.let { getDeviceContactDetails(it) })
-                        } catch (error: SecurityException) {
-                            result.success(null)
-                        }
+                        Thread {
+                            val details = try {
+                                id?.let { getDeviceContactDetails(it) }
+                            } catch (error: Exception) {
+                                null
+                            }
+                            runOnUiThread { result.success(details) }
+                        }.start()
                     }
                     "getRawContactPhoto" -> {
                         val rawId = call.argument<Number>("rawContactId")?.toLong()
@@ -383,6 +358,29 @@ class MainActivity : FlutterFragmentActivity() {
         }
         pendingWritePermissionResult = result
         ActivityCompat.requestPermissions(this, needed, requestCodeWriteContacts)
+    }
+
+    /**
+     * Runs [read] on a background thread and answers [result] back on the
+     * main one: a missing permission as `permission_denied`, any other
+     * failure as [failureCode].
+     */
+    private fun inBackground(
+        result: MethodChannel.Result,
+        permissionMessage: String,
+        failureCode: String,
+        read: () -> Any?,
+    ) {
+        Thread {
+            try {
+                val value = read()
+                runOnUiThread { result.success(value) }
+            } catch (error: SecurityException) {
+                runOnUiThread { result.error("permission_denied", permissionMessage, null) }
+            } catch (error: Exception) {
+                runOnUiThread { result.error(failureCode, error.localizedMessage, null) }
+            }
+        }.start()
     }
 
     private fun hasReadContactsPermission(): Boolean {

@@ -55,7 +55,7 @@ class _RestorePointsPageState extends ConsumerState<RestorePointsPage> {
       builder: (BuildContext context) => AlertDialog(
         title: Text(context.l10n.restoreThisPoint),
         content: Text(
-          context.l10n.restorePointExplained(_when(snapshot.createdAt), snapshot.contacts.length),
+          context.l10n.restorePointExplained(_when(snapshot.createdAt), snapshot.contactCount),
         ),
         actions: <Widget>[
           TextButton(
@@ -105,7 +105,7 @@ class _RestorePointsPageState extends ConsumerState<RestorePointsPage> {
                         leading: const Icon(Icons.restore_outlined),
                         title: Text(restorePointLabel(s.reason)),
                         subtitle: Text(
-                            '${_when(s.createdAt)} · ${context.l10n.nContacts(s.contacts.length)}'),
+                            '${_when(s.createdAt)} · ${context.l10n.nContacts(s.contactCount)}'),
                         trailing: TextButton(
                           onPressed: _busy ? null : () => _restore(s),
                           child: Text(context.l10n.restore),

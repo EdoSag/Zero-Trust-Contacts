@@ -62,6 +62,12 @@ class SecurityActivityEntry {
   }
 }
 
+/// A restore point: the saved contacts as they were at one moment.
+///
+/// The list of restore points ([VaultRepository.readSnapshots]) carries only
+/// what describes each one, with [contacts] empty; the contacts themselves
+/// are read when one restore point is opened
+/// ([VaultRepository.readSnapshot]).
 class VaultSnapshot {
   VaultSnapshot({
     required this.id,
@@ -69,13 +75,17 @@ class VaultSnapshot {
     required this.reason,
     required this.cadence,
     required this.contacts,
-  });
+    int? contactCount,
+  }) : contactCount = contactCount ?? contacts.length;
 
   final String id;
   final DateTime createdAt;
   final String reason;
   final String cadence;
   final List<VaultContact> contacts;
+
+  /// How many contacts it holds, known without reading them.
+  final int contactCount;
 
   factory VaultSnapshot.fromJson(Map<String, dynamic> json) {
     final List<VaultContact> contacts = <VaultContact>[];
@@ -89,6 +99,7 @@ class VaultSnapshot {
         }
       }
     }
+    final Object? count = json['count'];
     return VaultSnapshot(
       id: (json['id'] ?? '').toString(),
       createdAt:
@@ -97,16 +108,18 @@ class VaultSnapshot {
       reason: (json['reason'] ?? '').toString(),
       cadence: (json['cadence'] ?? 'manual').toString(),
       contacts: contacts,
+      contactCount: count is int ? count : null,
     );
   }
 
-  Map<String, dynamic> toJson() {
+  /// What the list of restore points keeps: everything but the contacts.
+  Map<String, dynamic> toIndexJson() {
     return <String, dynamic>{
       'id': id,
       'createdAt': createdAt.toUtc().toIso8601String(),
       'reason': reason,
       'cadence': cadence,
-      'contacts': contacts.map((VaultContact item) => item.toJson()).toList(),
+      'count': contactCount,
     };
   }
 }
@@ -161,11 +174,14 @@ class VaultRepository {
     required LocalVaultFile localFile,
     ContactPhotos? photos,
     Stream<Set<String>>? changes,
-  })  : _store = store,
-        _sync = sync,
-        _localFile = localFile,
-        _photos = photos,
-        changes = changes ?? const Stream<Set<String>>.empty();
+  }) : _store = store,
+       _sync = sync,
+       _localFile = localFile,
+       _photos = photos,
+       changes = changes ?? const Stream<Set<String>>.empty() {
+    // Started now, so it's usually over before the first save needs it.
+    _localReady.ignore();
+  }
 
   static const int _maxActivityEntries = 200;
   static const int _maxSnapshots = 20;
@@ -174,6 +190,19 @@ class VaultRepository {
   final SyncController _sync;
   final LocalVaultFile _localFile;
   final ContactPhotos? _photos;
+
+  /// Where the list of restore points is kept in the local file's main
+  /// part. Older versions kept whole restore points, contacts and all, under
+  /// [_legacySnapshotsKey]; they are moved once ([_splitLegacySnapshots]).
+  static const String _restorePointsKey = 'restorePoints';
+  static const String _legacySnapshotsKey = 'snapshots';
+
+  /// The local file's part that holds the contacts of restore point [id].
+  static String _snapshotPart(String id) => 'snapshot_$id';
+
+  /// Completes once the local file is laid out the way this version reads
+  /// it. Everything that touches the file waits for it.
+  late final Future<void> _localReady = _splitLegacySnapshots();
 
   /// Item ids changed in the store (local edits and other devices' edits).
   final Stream<Set<String>> changes;
@@ -305,10 +334,17 @@ class VaultRepository {
     final VaultContact? current = await findSavedContactById(contactId);
     final List<ContactVersion> versions = <ContactVersion>[];
     for (final VaultSnapshot snapshot in await readSnapshots()) {
-      for (final VaultContact contact in snapshot.contacts) {
-        if (contact.id != contactId) continue;
-        final bool seen = (current != null && contact.sameDetailsAs(current)) ||
-            versions.any((ContactVersion v) => v.contact.sameDetailsAs(contact));
+      for (final Map<String, dynamic> raw in await _snapshotContacts(
+        snapshot.id,
+      )) {
+        // Only this contact is worth decoding.
+        if (raw['id'] != contactId) continue;
+        final VaultContact contact = VaultContact.fromJson(raw);
+        final bool seen =
+            (current != null && contact.sameDetailsAs(current)) ||
+            versions.any(
+              (ContactVersion v) => v.contact.sameDetailsAs(contact),
+            );
         if (!seen) {
           versions.add(ContactVersion(
               contact: contact, savedAt: snapshot.createdAt));
@@ -745,6 +781,7 @@ class VaultRepository {
       details: details,
       isError: isError,
     );
+    await _whenLocalReady();
     await _localFile.update((Map<String, Object?> data) {
       final List<SecurityActivityEntry> current = _activityFrom(data)
         ..insert(0, entry);
@@ -755,8 +792,10 @@ class VaultRepository {
     });
   }
 
-  Future<List<SecurityActivityEntry>> readActivityEntries(
-      {int limit = 100}) async {
+  Future<List<SecurityActivityEntry>> readActivityEntries({
+    int limit = 100,
+  }) async {
+    await _whenLocalReady();
     return _activityFrom(await _localFile.read()).take(limit).toList();
   }
 
@@ -776,6 +815,7 @@ class VaultRepository {
     required String reason,
     String cadence = 'manual',
   }) async {
+    await _whenLocalReady();
     final List<VaultContact> contacts = await loadSavedContacts();
     final VaultSnapshot snapshot = VaultSnapshot(
       id: VaultContact.generateId(),
@@ -784,14 +824,28 @@ class VaultRepository {
       cadence: cadence,
       contacts: contacts,
     );
+    // The contacts first, so the list never names a restore point that
+    // isn't there.
+    await _localFile.write(<String, Object?>{
+      'contacts': <Object?>[
+        for (final VaultContact item in contacts) item.toJson(),
+      ],
+    }, _snapshotPart(snapshot.id));
+    final List<String> dropped = <String>[];
     await _localFile.update((Map<String, Object?> data) {
       final List<VaultSnapshot> current = _snapshotsFrom(data)
         ..insert(0, snapshot);
-      data['snapshots'] = current
+      dropped.addAll(
+        current.skip(_maxSnapshots).map((VaultSnapshot item) => item.id),
+      );
+      data[_restorePointsKey] = current
           .take(_maxSnapshots)
-          .map((VaultSnapshot item) => item.toJson())
+          .map((VaultSnapshot item) => item.toIndexJson())
           .toList();
     });
+    for (final String id in dropped) {
+      await _localFile.delete(_snapshotPart(id));
+    }
     return snapshot;
   }
 
@@ -825,12 +879,47 @@ class VaultRepository {
     }
   }
 
+  /// The restore points on this device, newest first, without their
+  /// contacts (see [readSnapshot]).
   Future<List<VaultSnapshot>> readSnapshots({int limit = _maxSnapshots}) async {
+    await _whenLocalReady();
     return _snapshotsFrom(await _localFile.read()).take(limit).toList();
   }
 
+  /// One restore point with its contacts; null when it isn't there.
+  Future<VaultSnapshot?> readSnapshot(String snapshotId) async {
+    final VaultSnapshot? entry = (await readSnapshots())
+        .where((VaultSnapshot item) => item.id == snapshotId)
+        .firstOrNull;
+    if (entry == null) {
+      return null;
+    }
+    return VaultSnapshot(
+      id: entry.id,
+      createdAt: entry.createdAt,
+      reason: entry.reason,
+      cadence: entry.cadence,
+      contacts: <VaultContact>[
+        for (final Map<String, dynamic> raw in await _snapshotContacts(
+          entry.id,
+        ))
+          VaultContact.fromJson(raw),
+      ],
+    );
+  }
+
+  /// The contacts of restore point [id] as they were written.
+  Future<List<Map<String, dynamic>>> _snapshotContacts(String id) async {
+    final Object? raw = (await _localFile.read(_snapshotPart(id)))['contacts'];
+    return <Map<String, dynamic>>[
+      if (raw is List)
+        for (final Object? item in raw)
+          if (item is Map) Map<String, dynamic>.from(item),
+    ];
+  }
+
   List<VaultSnapshot> _snapshotsFrom(Map<String, Object?> data) {
-    final Object? raw = data['snapshots'];
+    final Object? raw = data[_restorePointsKey];
     if (raw is! List) {
       return <VaultSnapshot>[];
     }
@@ -842,11 +931,75 @@ class VaultRepository {
         b.createdAt.compareTo(a.createdAt));
   }
 
+  /// Set once [_localReady] is over, so nothing waits (not even for a turn
+  /// of the event loop) when there is nothing to wait for.
+  bool _localIsReady = false;
+
+  Future<void> _whenLocalReady() async {
+    if (_localIsReady) {
+      return;
+    }
+    try {
+      await _localReady;
+    } on Object {
+      // The move failed (a full disk, say): what was moved is used, and
+      // the rest is tried again the next time the app is unlocked.
+    }
+  }
+
+  /// Older versions kept every restore point, with all of its contacts, in
+  /// the one document that is read and rewritten on each save. With a big
+  /// address book that document reached tens of megabytes, and saving one
+  /// contact took many seconds. This moves each restore point's contacts
+  /// into a part of their own, once.
+  Future<void> _splitLegacySnapshots() => _localFile
+      .exclusive(_splitLegacySnapshotsNow)
+      .whenComplete(() => _localIsReady = true);
+
+  Future<void> _splitLegacySnapshotsNow() async {
+    final Map<String, Object?> data = await _localFile.read();
+    final Object? legacy = data[_legacySnapshotsKey];
+    if (legacy is! List) {
+      return;
+    }
+    final List<VaultSnapshot> index = _snapshotsFrom(data);
+    final Set<String> known = index
+        .map((VaultSnapshot item) => item.id)
+        .toSet();
+    for (final Object? item in legacy) {
+      final Map<String, dynamic>? map = _readJsonMap(item);
+      final Object? contacts = map?['contacts'];
+      final String id = '${map?['id'] ?? ''}';
+      if (map == null || contacts is! List || id.isEmpty) {
+        continue;
+      }
+      await _localFile.write(<String, Object?>{
+        'contacts': contacts,
+      }, _snapshotPart(id));
+      if (known.add(id)) {
+        index.add(
+          VaultSnapshot.fromJson(<String, dynamic>{
+            ...map,
+            'contacts': null,
+            'count': contacts.length,
+          }),
+        );
+      }
+    }
+    index.sort(
+      (VaultSnapshot a, VaultSnapshot b) => b.createdAt.compareTo(a.createdAt),
+    );
+    data
+      ..remove(_legacySnapshotsKey)
+      ..[_restorePointsKey] = index
+          .take(_maxSnapshots)
+          .map((VaultSnapshot item) => item.toIndexJson())
+          .toList();
+    await _localFile.write(data);
+  }
+
   Future<int> restoreSnapshot(String snapshotId) async {
-    final List<VaultSnapshot> snapshots = await readSnapshots();
-    final VaultSnapshot? selected = snapshots
-        .where((VaultSnapshot item) => item.id == snapshotId)
-        .firstOrNull;
+    final VaultSnapshot? selected = await readSnapshot(snapshotId);
     if (selected == null) {
       return 0;
     }
