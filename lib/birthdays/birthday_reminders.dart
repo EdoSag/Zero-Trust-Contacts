@@ -136,13 +136,18 @@ class PlannedReminder {
   /// Opened when the reminder is tapped (after unlocking).
   final String contactId;
 
-  /// The contact only: zt_reminders marks the time itself, so a reminder
-  /// whose time changed (a new reminder time in settings) is set again.
-  String get payload => jsonEncode(<String, String>{'c': contactId});
+  /// The time is in it too, so a reminder whose time changed (a new
+  /// reminder time in settings) differs from the one already set, and
+  /// [BirthdayNotifier.sync] sets it again.
+  String get payload => jsonEncode(<String, String>{
+        'c': contactId,
+        't': '${at.millisecondsSinceEpoch}',
+      });
 
-  /// The contact of a reminder's payload, also of one set before
-  /// zt_reminders (`{"c": ..., "t": ...}`), which can still be tapped until
-  /// the next sync sets it again.
+  /// The contact of a reminder's payload: zt_reminders' stored payload
+  /// once [ztReminderPayload] has taken its mark off, or one set before
+  /// zt_reminders, which can still be tapped until the next sync sets it
+  /// again.
   static String? contactIdOf(String? payload) {
     if (payload == null || payload.isEmpty) return null;
     try {
