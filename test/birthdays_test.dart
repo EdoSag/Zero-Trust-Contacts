@@ -12,6 +12,7 @@ import 'package:zerotrust_contacts/integrations/device_contacts_service.dart';
 import 'package:zerotrust_contacts/l10n/l10n.dart';
 import 'package:zerotrust_contacts/main.dart';
 import 'package:zerotrust_contacts/models/vault_contact.dart';
+import 'package:zt_reminders/zt_reminders.dart';
 
 import 'support/fake_birthday_notifier.dart';
 
@@ -199,6 +200,114 @@ void main() {
     final String shown = birthdaysWidgetSnapshot(occasions, showNames: true);
     expect(shown, contains('"n":"Noa"'));
     expect(shown, contains('"y":1990'));
+  });
+
+  group('on the phone (zt_reminders)', () {
+    final PlannedReminder noa = PlannedReminder(
+      id: PlannedReminder.idFor('1|birthday|2030-6-12|0'),
+      at: DateTime(2030, 6, 12, 9),
+      title: 'Noa\'s birthday is today',
+      body: 'Tap to say happy birthday',
+      contactId: '1',
+    );
+
+    test('ids stay the FNV-1a ids Contacts always used', () {
+      // The same function as before the move, so reminders set by an
+      // earlier version are found and replaced, not doubled.
+      int fnv(String key) {
+        int hash = 0x811c9dc5;
+        for (final int unit in key.codeUnits) {
+          hash ^= unit;
+          hash = (hash * 0x01000193) & 0xffffffff;
+        }
+        return hash & 0x7fffffff;
+      }
+
+      for (final String key in <String>[
+        '1|birthday|2030-6-12|0',
+        'kit|c9|2027-1-5',
+        'שלום',
+      ]) {
+        expect(PlannedReminder.idFor(key), fnv(key));
+      }
+    });
+
+    test(
+      'sets them on the birthday channel, inexact, under the same id',
+      () async {
+        final ZtMemoryNotifications phone = ZtMemoryNotifications();
+        final ZtBirthdayNotifier notifier = ZtBirthdayNotifier(phone);
+        await notifier.sync(<PlannedReminder>[noa]);
+
+        final ZtScheduledReminder set = phone.scheduled[noa.id]!;
+        expect(set.channel.id, 'birthday_reminders');
+        expect(set.channel.visibility, NotificationVisibility.private);
+        expect(set.channel.category, AndroidNotificationCategory.reminder);
+        expect(set.exact, isFalse);
+        expect(set.title, noa.title);
+        expect(set.body, noa.body);
+        expect(set.when!.isAtSameMomentAs(noa.at), isTrue);
+        expect(ztReminderPayload(set.payload), noa.payload);
+
+        // Nothing changed: nothing is set again.
+        phone.log.clear();
+        await notifier.sync(<PlannedReminder>[noa]);
+        expect(phone.log, isEmpty);
+
+        // Gone from the list: cancelled.
+        await notifier.sync(const <PlannedReminder>[]);
+        expect(phone.scheduled, isEmpty);
+      },
+    );
+
+    test('a reminder set before the move is set again once, same id', () async {
+      final ZtMemoryNotifications phone = ZtMemoryNotifications();
+      final ZtBirthdayNotifier notifier = ZtBirthdayNotifier(phone);
+      await notifier.sync(<PlannedReminder>[noa]);
+      final ZtScheduledReminder now = phone.scheduled[noa.id]!;
+      // As the old LocalBirthdayNotifier set it: the same id and time, with
+      // its own payload and no zt_reminders mark.
+      final String old = jsonEncode(<String, String>{
+        'c': '1',
+        't': '${noa.at.millisecondsSinceEpoch}',
+      });
+      phone.scheduled[noa.id] = ZtScheduledReminder(
+        id: noa.id,
+        title: noa.title,
+        body: noa.body,
+        payload: old,
+        channel: now.channel,
+        when: now.when,
+      );
+      // Tapped before the next sync, it still opens the contact.
+      expect(PlannedReminder.contactIdOf(ztReminderPayload(old)), '1');
+
+      phone.log.clear();
+      await notifier.sync(<PlannedReminder>[noa]);
+      expect(phone.log, <String>['schedule ${noa.id}']);
+      expect(phone.scheduled.keys, <int>[noa.id]);
+      phone.log.clear();
+      await notifier.sync(<PlannedReminder>[noa]);
+      expect(phone.log, isEmpty);
+    });
+
+    test(
+      'a tap gives the contact, the one that opened the app first',
+      () async {
+        final ZtMemoryNotifications phone = ZtMemoryNotifications(
+          launchTap: ZtReminderTap(payload: noa.payload),
+        );
+        final ZtBirthdayNotifier notifier = ZtBirthdayNotifier(phone);
+        final List<String> opened = <String>[];
+        final sub = notifier.taps.listen(opened.add);
+        await pumpEventQueue();
+        phone.tap(const ZtReminderTap(payload: '{"c":"2","t":"1"}'));
+        phone.tap(const ZtReminderTap(payload: 'not ours'));
+        await pumpEventQueue();
+        expect(opened, <String>['1', '2']);
+        await sub.cancel();
+      },
+    );
   });
 
   test('the widget asks to open the birthdays page', () {

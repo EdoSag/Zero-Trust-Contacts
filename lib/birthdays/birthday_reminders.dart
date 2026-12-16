@@ -1,12 +1,9 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
-import 'package:timezone/timezone.dart' as tz;
 import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zt_reminders/zt_reminders.dart';
 import 'package:zerotrust_contacts/birthdays/occasions.dart';
 import 'package:zerotrust_contacts/l10n/l10n.dart';
 
@@ -147,6 +144,10 @@ class PlannedReminder {
         't': '${at.millisecondsSinceEpoch}',
       });
 
+  /// The contact of a reminder's payload: zt_reminders' stored payload
+  /// once [ztReminderPayload] has taken its mark off, or one set before
+  /// zt_reminders, which can still be tapped until the next sync sets it
+  /// again.
   static String? contactIdOf(String? payload) {
     if (payload == null || payload.isEmpty) return null;
     try {
@@ -157,15 +158,9 @@ class PlannedReminder {
     }
   }
 
-  /// FNV-1a, so the same reminder gets the same id on every run.
-  static int idFor(String key) {
-    int hash = 0x811c9dc5;
-    for (final int unit in key.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0xffffffff;
-    }
-    return hash & 0x7fffffff;
-  }
+  /// FNV-1a ([ztReminderId]), so the same reminder gets the same id on
+  /// every run.
+  static int idFor(String key) => ztReminderId(key);
 
   @override
   bool operator ==(Object other) =>
@@ -274,119 +269,50 @@ class _NoBirthdayNotifier implements BirthdayNotifier {
   Stream<String> get taps => const Stream<String>.empty();
 }
 
-class LocalBirthdayNotifier implements BirthdayNotifier {
-  LocalBirthdayNotifier([FlutterLocalNotificationsPlugin? plugin])
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+/// The reminders on the phone, through the suite's [ZtReminders].
+class ZtBirthdayNotifier implements BirthdayNotifier {
+  ZtBirthdayNotifier([ZtNotificationsPlatform? platform])
+    : _reminders = ZtReminders(platform: platform ?? ZtLocalNotifications());
 
-  final FlutterLocalNotificationsPlugin _plugin;
-  final StreamController<String> _taps = StreamController<String>.broadcast();
-  String? _launch;
-  Future<void>? _ready;
+  final ZtReminders _reminders;
 
-  /// Only reminders this app sets carry this in their payload, so other
-  /// notifications are never touched by [sync].
-  static const String _channelId = 'birthday_reminders';
+  /// The one channel of every reminder this app sets.
+  static const String channelId = 'birthday_reminders';
 
-  Future<void> _init() => _ready ??= () async {
-        tzdata.initializeTimeZones();
-        await _plugin.initialize(
-          settings: const InitializationSettings(
-            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-            iOS: DarwinInitializationSettings(
-              requestAlertPermission: false,
-              requestSoundPermission: false,
-              requestBadgePermission: false,
-            ),
-          ),
-          onDidReceiveNotificationResponse: (NotificationResponse r) {
-            final String? id = PlannedReminder.contactIdOf(r.payload);
-            if (id != null) _taps.add(id);
-          },
-        );
-        final NotificationAppLaunchDetails? launch =
-            await _plugin.getNotificationAppLaunchDetails();
-        if (launch?.didNotificationLaunchApp ?? false) {
-          _launch = PlannedReminder.contactIdOf(
-              launch?.notificationResponse?.payload);
-        }
-      }();
+  static ZtReminderChannel get _channel => ZtReminderChannel(
+    id: channelId,
+    name: currentL10n.birthdayRemindersChannel,
+    description: currentL10n.birthdayRemindersChannelDescription,
+    category: AndroidNotificationCategory.reminder,
+    // The lock screen shows "ZT Contacts", not the name.
+    visibility: NotificationVisibility.private,
+  );
 
   @override
-  Stream<String> get taps async* {
-    try {
-      await _init();
-    } on Object {
-      return;
-    }
-    final String? launched = _launch;
-    _launch = null;
-    if (launched != null) yield launched;
-    yield* _taps.stream;
-  }
+  Stream<String> get taps => _reminders.taps
+      .map((ZtReminderTap t) => PlannedReminder.contactIdOf(t.payload))
+      .where((String? id) => id != null)
+      .cast<String>();
 
   @override
-  Future<bool> requestPermission() async {
-    await _init();
-    final AndroidFlutterLocalNotificationsPlugin? android =
-        _plugin.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
-    if (android != null) {
-      return await android.requestNotificationsPermission() ?? true;
-    }
-    final IOSFlutterLocalNotificationsPlugin? ios =
-        _plugin.resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin>();
-    if (ios != null) {
-      return await ios.requestPermissions(alert: true, sound: true) ?? false;
-    }
-    return false;
-  }
-
-  NotificationDetails get _details => NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channelId,
-          currentL10n.birthdayRemindersChannel,
-          channelDescription: currentL10n.birthdayRemindersChannelDescription,
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-          category: AndroidNotificationCategory.reminder,
-          // The lock screen shows "ZT Contacts", not the name.
-          visibility: NotificationVisibility.private,
-        ),
-        iOS: const DarwinNotificationDetails(),
-      );
+  Future<bool> requestPermission() => _reminders.requestPermission();
 
   @override
-  Future<void> sync(List<PlannedReminder> reminders) async {
-    await _init();
-    final Map<int, PlannedReminder> wanted = <int, PlannedReminder>{
-      for (final PlannedReminder r in reminders) r.id: r,
-    };
-    for (final PendingNotificationRequest p
-        in await _plugin.pendingNotificationRequests()) {
-      final PlannedReminder? want = wanted[p.id];
-      if (want == null) {
-        await _plugin.cancel(id: p.id);
-      } else if (p.title == want.title &&
-          p.body == want.body &&
-          p.payload == want.payload) {
-        wanted.remove(p.id);
-      }
-    }
-    for (final PlannedReminder r in wanted.values) {
-      await _plugin.zonedSchedule(
-        id: r.id,
-        title: r.title,
-        body: r.body,
-        payload: r.payload,
-        // An absolute instant, worked out in the phone's own time zone.
-        scheduledDate: tz.TZDateTime.from(r.at.toUtc(), tz.UTC),
-        notificationDetails: _details,
+  Future<void> sync(List<PlannedReminder> reminders) {
+    final ZtReminderChannel channel = _channel;
+    return _reminders.sync(<ZtReminder>[
+      for (final PlannedReminder r in reminders)
         // A birthday doesn't need the exact minute, and inexact alarms
         // need no special permission.
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      );
-    }
+        ZtReminder.at(
+          id: r.id,
+          at: r.at,
+          title: r.title,
+          body: r.body,
+          payload: r.payload,
+          channel: channel,
+        ),
+    ]);
   }
 }
 
@@ -396,7 +322,7 @@ final birthdayNotifierProvider = Provider<BirthdayNotifier>((Ref ref) {
           defaultTargetPlatform == TargetPlatform.iOS)) {
     return _NoBirthdayNotifier();
   }
-  return LocalBirthdayNotifier();
+  return ZtBirthdayNotifier();
 });
 
 /// The reminder settings, read from this phone's preferences.

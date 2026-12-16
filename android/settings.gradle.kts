@@ -19,8 +19,10 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "8.11.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.2.20" apply false
+    // AGP 9.1 and Kotlin 2.3 (as ZT Calendar, Notes and Quests): the core's
+    // reminders (flutter_local_notifications 23, androidx.core 1.19) need them.
+    id("com.android.application") version "9.1.0" apply false
+    id("org.jetbrains.kotlin.android") version "2.3.20" apply false
     
 }
 

@@ -9,7 +9,6 @@ import 'package:zerotrust_contacts/pages/home_page.dart';
 import 'package:zerotrust_contacts/phone_sync/phone_sync_controller.dart';
 import 'package:zerotrust_contacts/services/vault_repository.dart';
 import 'package:zerotrust_contacts/l10n/l10n.dart';
-import 'email_links.dart';
 
 /// The shared account gate ([ZtAccountGate]) around the address book.
 ///
@@ -25,7 +24,7 @@ class AppGate extends ConsumerWidget {
   /// shows (ZT Phone, Calendar, Tasks; read only) while the account key is
   /// at hand. Contacts kept on this device only have no other apps to show.
   static Future<void> _beforeOpen(WidgetRef ref, UnlockResult result) async {
-    final LinkedKeys linked = ref.read(linkedKeysProvider.notifier);
+    final linked = ref.read(linkedKeysProvider.notifier);
     if (result.local) {
       linked.clear();
       return;
@@ -37,8 +36,8 @@ class AppGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Touches count as activity for auto-lock: see ZeroTrustContactsApp.
     return ZtAccountGate(
-      emailRedirectTo: EmailLinks.confirmed,
-      passwordResetRedirectTo: EmailLinks.passwordReset,
+      emailRedirectTo: ZtEmailLinks.confirmed,
+      passwordResetRedirectTo: ZtEmailLinks.passwordResetFor('contacts'),
       beforeOpen: (UnlockResult result) => _beforeOpen(ref, result),
       // The copy in the phone's contacts goes with the account.
       onSignedOut: () => ref.read(phoneSyncProvider.notifier).signedOut().ignore(),
@@ -80,30 +79,11 @@ class _ContactsHomeState extends ConsumerState<_ContactsHome> {
     // And the desktop contacts bridge, if this account turned it on.
     ref.watch(desktopBridgeProvider);
 
-    return switch (ref.watch(vaultRepositoryProvider)) {
-      AsyncData() => const HomePage(),
-      AsyncError(:final Object error) when error is! VaultIsLocked => Scaffold(
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    context.l10n.cantOpenContacts(ztErrorMessage(error)),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => ref.invalidate(vaultRepositoryProvider),
-                    child: Text(context.l10n.tryAgain),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
-    };
+    return ZtOpeningHome(
+      opening: vaultRepositoryProvider,
+      errorText: (BuildContext context, Object error) =>
+          context.l10n.cantOpenContacts(ztErrorMessage(error)),
+      home: (_) => const HomePage(),
+    );
   }
 }

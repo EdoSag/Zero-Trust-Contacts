@@ -33,7 +33,9 @@ Future<void> syncBirthdays(
   final List<Occasion> occasions = occasionsOf(contacts);
   // Goals as last loaded; HomePage syncs again whenever they change. Only
   // once unlocked: before that nothing can be read.
-  final bool unlocked = ref.read(linkedKeysProvider).containsKey(LinkedApp.phone);
+  final bool unlocked = ref
+      .read(linkedKeysProvider)
+      .containsKey(LinkedApp.phone.appId);
   final List<PlannedReminder> touch = !unlocked
       ? const <PlannedReminder>[]
       : planKeepInTouchReminders(
