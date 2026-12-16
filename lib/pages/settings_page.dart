@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_contacts/app/providers.dart';
 import 'package:zerotrust_contacts/carddav/carddav_bridge.dart';
@@ -50,120 +49,161 @@ class ContactsSettingsPage extends ConsumerWidget {
       privacyPolicyUrl: Uri.parse('https://zerotrust.bz/privacy/'),
       termsUrl: Uri.parse('https://zerotrust.bz/terms/'),
       supportUrl: Uri.parse('https://zerotrust.bz/support/'),
-      onOpenUrl: (Uri url) =>
-          launchUrl(url, mode: LaunchMode.externalApplication),
-      appSection: <Widget>[
-        if (legacyPending)
-          ListTile(
-            leading: const Icon(Icons.move_down_outlined),
-            title: Text(context.l10n.bringOverContactsFromBefore),
-            subtitle: Text(context.l10n.needsYourPasswordFromBefore),
-            onTap: () => showLegacyImportDialog(context),
-          ),
-        if (phoneSyncSupported)
-          ListTile(
-            leading: const Icon(Icons.phone_in_talk_outlined),
-            title: Text(context.l10n.showInPhoneAndMessages),
-            subtitle: Text(phoneSync.enabled
-                ? context.l10n.onCallerIdAndThe
-                : context.l10n.offCallsFromContactsShow),
-            onTap: () => push(const PhoneSyncPage()),
-          ),
-        ListTile(
-          leading: const Icon(Icons.download_outlined),
-          title: Text(context.l10n.importContacts),
-          subtitle: Text(defaultTargetPlatform == TargetPlatform.iOS
-              ? context.l10n.fromThisIphoneOrA
-              : context.l10n.accountsOnThisPhoneOr),
-          onTap: () => push(const ImportContactsPage()),
-        ),
-        ListTile(
-          leading: const Icon(Icons.delete_outline),
-          title: Text(context.l10n.trash),
-          subtitle: Text(context.l10n.deletedContactsKeptFor30),
-          onTap: () => push(const TrashPage()),
-        ),
-        ListTile(
-          leading: const Icon(Icons.restore_outlined),
-          title: Text(context.l10n.restorePoints),
-          subtitle: Text(context.l10n.undoAnImportMergeOr),
-          onTap: () => push(const RestorePointsPage()),
-        ),
-        ListTile(
-          leading: const Icon(Icons.call_split_outlined),
-          title: Text(context.l10n.syncConflicts),
-          subtitle: Text(conflicts == 0
-              ? context.l10n.none
-              : context.l10n.editsReplaced(conflicts)),
-          onTap: () => push(const MergeConflictsPage()),
-        ),
-        ListTile(
-          leading: const Icon(Icons.history_outlined),
-          title: Text(context.l10n.activityOnThisDevice),
-          onTap: () => push(const ActivityPage()),
+      // Contacts' own settings, on the settings home under the app's name as
+      // before, and found by the search box.
+      groups: <ZtSettingsGroup>[
+        ZtSettingsGroup(
+          id: 'contacts',
+          icon: Icons.contacts_outlined,
+          title: ref.watch(ztAppConfigProvider).displayName,
+          inline: true,
+          rows: <ZtSettingsRow>[
+            if (legacyPending)
+              ZtSettingsRow.tile(
+                ListTile(
+                  leading: const Icon(Icons.move_down_outlined),
+                  title: Text(context.l10n.bringOverContactsFromBefore),
+                  subtitle: Text(context.l10n.needsYourPasswordFromBefore),
+                  onTap: () => showLegacyImportDialog(context),
+                ),
+              ),
+            if (phoneSyncSupported)
+              ZtSettingsRow.tile(
+                ListTile(
+                  leading: const Icon(Icons.phone_in_talk_outlined),
+                  title: Text(context.l10n.showInPhoneAndMessages),
+                  subtitle: Text(
+                    phoneSync.enabled
+                        ? context.l10n.onCallerIdAndThe
+                        : context.l10n.offCallsFromContactsShow,
+                  ),
+                  onTap: () => push(const PhoneSyncPage()),
+                ),
+              ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.download_outlined),
+                title: Text(context.l10n.importContacts),
+                subtitle: Text(
+                  defaultTargetPlatform == TargetPlatform.iOS
+                      ? context.l10n.fromThisIphoneOrA
+                      : context.l10n.accountsOnThisPhoneOr,
+                ),
+                onTap: () => push(const ImportContactsPage()),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(context.l10n.trash),
+                subtitle: Text(context.l10n.deletedContactsKeptFor30),
+                onTap: () => push(const TrashPage()),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.restore_outlined),
+                title: Text(context.l10n.restorePoints),
+                subtitle: Text(context.l10n.undoAnImportMergeOr),
+                onTap: () => push(const RestorePointsPage()),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.call_split_outlined),
+                title: Text(context.l10n.syncConflicts),
+                subtitle: Text(
+                  conflicts == 0
+                      ? context.l10n.none
+                      : context.l10n.editsReplaced(conflicts),
+                ),
+                onTap: () => push(const MergeConflictsPage()),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.history_outlined),
+                title: Text(context.l10n.activityOnThisDevice),
+                onTap: () => push(const ActivityPage()),
+              ),
+            ),
+          ],
         ),
       ],
-      backupSection: <Widget>[
-        ListTile(
-          leading: const Icon(Icons.lock_outline),
-          title: Text(context.l10n.saveAnEncryptedBackup),
-          subtitle: Text(context.l10n.aFileSealedWithA),
-          onTap: () => _exportEncrypted(context, ref, toFile: true),
-          trailing: IconButton(
-            tooltip: context.l10n.copyToTheClipboardInstead,
-            icon: const Icon(Icons.copy_outlined),
-            onPressed: () => _exportEncrypted(context, ref, toFile: false),
+      backupRows: <ZtSettingsRow>[
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: Text(context.l10n.saveAnEncryptedBackup),
+            subtitle: Text(context.l10n.aFileSealedWithA),
+            onTap: () => _exportEncrypted(context, ref, toFile: true),
+            trailing: IconButton(
+              tooltip: context.l10n.copyToTheClipboardInstead,
+              icon: const Icon(Icons.copy_outlined),
+              onPressed: () => _exportEncrypted(context, ref, toFile: false),
+            ),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.lock_open_outlined),
-          title: Text(context.l10n.restoreAnEncryptedBackup),
-          subtitle: Text(context.l10n.fromABackupFile),
-          onTap: () => _importEncrypted(context, ref, fromFile: true),
-          trailing: IconButton(
-            tooltip: context.l10n.pasteTheBackupTextInstead,
-            icon: const Icon(Icons.paste_outlined),
-            onPressed: () => _importEncrypted(context, ref, fromFile: false),
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.lock_open_outlined),
+            title: Text(context.l10n.restoreAnEncryptedBackup),
+            subtitle: Text(context.l10n.fromABackupFile),
+            onTap: () => _importEncrypted(context, ref, fromFile: true),
+            trailing: IconButton(
+              tooltip: context.l10n.pasteTheBackupTextInstead,
+              icon: const Icon(Icons.paste_outlined),
+              onPressed: () => _importEncrypted(context, ref, fromFile: false),
+            ),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.contact_page_outlined),
-          title: Text(context.l10n.exportContactsAsAVcard),
-          subtitle: Text(
-              context.l10n.notEncryptedWorksWithGoogle),
-          onTap: () => _exportVCard(context, ref, toFile: true),
-          trailing: IconButton(
-            tooltip: context.l10n.copyToTheClipboardInstead,
-            icon: const Icon(Icons.copy_outlined),
-            onPressed: () => _exportVCard(context, ref, toFile: false),
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.contact_page_outlined),
+            title: Text(context.l10n.exportContactsAsAVcard),
+            subtitle: Text(context.l10n.notEncryptedWorksWithGoogle),
+            onTap: () => _exportVCard(context, ref, toFile: true),
+            trailing: IconButton(
+              tooltip: context.l10n.copyToTheClipboardInstead,
+              icon: const Icon(Icons.copy_outlined),
+              onPressed: () => _exportVCard(context, ref, toFile: false),
+            ),
           ),
         ),
-        ListTile(
-          key: const ValueKey<String>('settings_desktop_apps'),
-          leading: const Icon(Icons.computer),
-          title: Text(context.l10n.desktopApps),
-          subtitle: Text(ref.watch(desktopBridgeProvider).enabled
-              ? context.l10n.desktopAppsSubtitleOn
-              : context.l10n.desktopAppsSubtitleOff),
-          onTap: () => push(const DesktopBridgePage()),
+        ZtSettingsRow.tile(
+          ListTile(
+            key: const ValueKey<String>('settings_desktop_apps'),
+            leading: const Icon(Icons.computer),
+            title: Text(context.l10n.desktopApps),
+            subtitle: Text(
+              ref.watch(desktopBridgeProvider).enabled
+                  ? context.l10n.desktopAppsSubtitleOn
+                  : context.l10n.desktopAppsSubtitleOff,
+            ),
+            onTap: () => push(const DesktopBridgePage()),
+          ),
         ),
-        ListTile(
-          leading: const Icon(Icons.contact_mail_outlined),
-          title: Text(context.l10n.importAContactsFile),
-          subtitle: Text(context.l10n.aVcfOrCsvFile),
-          onTap: () => _importVCardFile(context, ref),
-          trailing: IconButton(
-            tooltip: context.l10n.pasteVcardTextInstead,
-            icon: const Icon(Icons.paste_outlined),
-            onPressed: () => _importVCard(context, ref),
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.contact_mail_outlined),
+            title: Text(context.l10n.importAContactsFile),
+            subtitle: Text(context.l10n.aVcfOrCsvFile),
+            onTap: () => _importVCardFile(context, ref),
+            trailing: IconButton(
+              tooltip: context.l10n.pasteVcardTextInstead,
+              icon: const Icon(Icons.paste_outlined),
+              onPressed: () => _importVCard(context, ref),
+            ),
           ),
         ),
         if (QrScanPage.isSupported)
-          ListTile(
-            leading: const Icon(Icons.qr_code_scanner),
-            title: Text(context.l10n.scanAContactQrCode),
-            subtitle: Text(context.l10n.addAContactSomeoneShows),
-            onTap: () => QrScanPage.scanAndImport(context),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.qr_code_scanner),
+              title: Text(context.l10n.scanAContactQrCode),
+              subtitle: Text(context.l10n.addAContactSomeoneShows),
+              onTap: () => QrScanPage.scanAndImport(context),
+            ),
           ),
       ],
     );

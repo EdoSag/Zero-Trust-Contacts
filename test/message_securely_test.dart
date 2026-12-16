@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zero_trust_core/testing.dart' show FakeSyncBackend;
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_contacts/app/providers.dart';
 import 'package:zerotrust_contacts/integrations/phone_call_settings.dart';
@@ -13,7 +14,6 @@ import 'package:zerotrust_contacts/pages/contact_detail_page.dart';
 import 'package:zerotrust_contacts/services/vault_repository.dart';
 
 import 'support/contacts_overrides.dart';
-import 'support/fake_sync_backend.dart';
 
 class NoPhone implements PhoneCallSettingsLink {
   const NoPhone();

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zero_trust_core/testing.dart' show FakeSyncBackend;
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_contacts/app/providers.dart';
 import 'package:zerotrust_contacts/legacy/legacy_contacts_crypto.dart';
@@ -17,7 +18,6 @@ import 'legacy_import_test.dart' show contact, oldBlob;
 import 'support/contacts_overrides.dart';
 import 'support/fake_account_backend.dart';
 import 'support/fake_legacy_source.dart';
-import 'support/fake_sync_backend.dart';
 
 const String email = 'edo@example.com';
 const String password = 'Vivid-Otter-Lamp-93!';

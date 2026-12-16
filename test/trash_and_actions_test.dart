@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zero_trust_core/testing.dart' show FakeSyncBackend;
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_contacts/app/contacts_collection.dart';
 import 'package:zerotrust_contacts/services/local_vault_file.dart';
@@ -12,7 +13,6 @@ import 'package:zerotrust_contacts/services/contact_actions.dart';
 import 'package:zerotrust_contacts/services/vault_repository.dart';
 
 import 'support/contacts_overrides.dart';
-import 'support/fake_sync_backend.dart';
 
 VaultContact person(String id, String name, {List<String>? phones}) =>
     VaultContact.fromJson(<String, dynamic>{
