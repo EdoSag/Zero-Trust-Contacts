@@ -60,7 +60,7 @@ dependencies:
   path_provider: ^2.1.4
   image_picker: ^1.1.2
   # Tesseract: open-source text recognition that runs fully on the phone.
-  flutter_tesseract_ocr: ^0.4.31
+  flutter_tesseract_ocr: ^0.4.32
   file_picker: ^13.3.2
   url_launcher: ^6.3.1
   share_plus: ^13.3.1
