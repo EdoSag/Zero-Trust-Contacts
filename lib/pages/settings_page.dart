@@ -15,7 +15,7 @@ import 'package:zerotrust_contacts/import/contact_file_text.dart';
 import 'package:zerotrust_contacts/pages/import_contacts_page.dart';
 import 'package:zerotrust_contacts/models/vault_contact.dart';
 import 'package:zerotrust_contacts/pages/merge_conflicts_page.dart';
-import 'package:zerotrust_contacts/pages/qr_scan_page.dart';
+import 'package:zerotrust_contacts/pages/contact_qr_scan.dart';
 import 'package:zerotrust_contacts/pages/trash_page.dart';
 import 'package:zerotrust_contacts/phone_sync/phone_sync_controller.dart';
 import 'package:zerotrust_contacts/phone_sync/phone_sync_page.dart';
@@ -196,13 +196,13 @@ class ContactsSettingsPage extends ConsumerWidget {
             ),
           ),
         ),
-        if (QrScanPage.isSupported)
+        if (ContactQrScan.isSupported)
           ZtSettingsRow.tile(
             ListTile(
               leading: const Icon(Icons.qr_code_scanner),
               title: Text(context.l10n.scanAContactQrCode),
               subtitle: Text(context.l10n.addAContactSomeoneShows),
-              onTap: () => QrScanPage.scanAndImport(context),
+              onTap: () => ContactQrScan.scanAndImport(context),
             ),
           ),
       ],

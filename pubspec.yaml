@@ -25,28 +25,42 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      # The Core 1.4.0 commit. zt_sharing_ui, zt_suite_items and
-      # zt_reminders reach the core by this commit, and pub needs them all to
-      # name the core the same way.
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      # Core Dev at the release D commit, not a release (v1.4.0 is the latest
+      # tag). zt_sharing_ui, zt_suite_items, zt_reminders, zt_keyboard_pick
+      # and zt_qr_scan reach the core by this commit, and pub needs them all
+      # to name the core the same way.
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # The shared invite, join and people screens (shared address books, C11).
   zt_sharing_ui:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_sharing_ui
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
+  # ZT Keyboard's "Insert from ZT apps" key: who may ask, the request, the
+  # answer and the pick page, shared by the suite.
+  zt_keyboard_pick:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_keyboard_pick
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
+  # The suite's QR scan page (a contact QR code), with the scanner it needs.
+  zt_qr_scan:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_qr_scan
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Reading ZT Phone's, Calendar's and Tasks' items (a contact's timeline).
   zt_suite_items:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_suite_items
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Birthday, anniversary and keep-in-touch reminders (C6).
   zt_reminders:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_reminders
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   flutter_riverpod: ^3.5.0
   # 2.16 for the publishable key the core's ztRunApp passes.
   supabase_flutter: ^2.16.0
@@ -65,7 +79,6 @@ dependencies:
   url_launcher: ^6.3.1
   share_plus: ^13.3.1
   qr_flutter: ^4.1.0
-  qr_code_scanner_plus: ">=2.1.2 <2.2.0"
   flutter_contacts: ">=1.1.9 <2.0.0"
 
 dev_dependencies:
@@ -75,7 +88,7 @@ dev_dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_release_checks
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0

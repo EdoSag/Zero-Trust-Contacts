@@ -269,18 +269,6 @@ class DeviceContactsService {
     return raw is Map ? IncomingRequest.fromMap(raw) : null;
   }
 
-  /// Answers ZT Keyboard with the [text] the user picked (null: nothing) and
-  /// closes the pick screen.
-  Future<void> finishTextPick(String? text) async {
-    if (!Platform.isAndroid) {
-      return;
-    }
-    await _channel.invokeMethod<void>(
-      'finishTextPick',
-      <String, Object?>{'text': text},
-    );
-  }
-
   void _ensureHandlerRegistered() {
     if (_handlerRegistered) {
       return;

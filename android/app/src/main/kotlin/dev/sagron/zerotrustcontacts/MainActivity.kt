@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.ContactsContract
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import dev.sagron.zt_keyboard_pick.ZtKeyboardPick
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -39,19 +40,14 @@ class MainActivity : FlutterFragmentActivity() {
     /** A vCard file or an "add a contact" request from another app. */
     private var pendingIncoming: Map<String, Any?>? = null
 
-    /** ZT Keyboard is waiting for the user to pick a text here (see [TextPick]). */
-    private var pickingText = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (TextPick.isPick(intent)) {
-            // Only another Zero-Trust app may ask; anyone else gets nothing.
-            if (TextPick.callerAllowed(this)) {
-                pickingText = true
-                pendingIncoming = mapOf("kind" to "pick")
-            } else {
-                TextPick.answer(this, null)
-            }
+        if (ZtKeyboardPick.isPick(intent)) {
+            // ZT Keyboard's "Insert from ZT apps" key (Core's zt_keyboard_pick): only
+            // another Zero-Trust app, signed with this app's key, may ask; anyone else
+            // is answered nothing and the screen closes. Once unlocked, the Dart side
+            // reads the request and answers through the plugin.
+            if (ZtKeyboardPick.onCreate(this)) pendingIncoming = mapOf("kind" to "pick")
             return
         }
         cacheContactFromIntent(intent)
@@ -83,14 +79,6 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "updateBirthdaysWidget" -> {
                         BirthdaysWidgetProvider.save(this, call.argument<String>("json") ?: "{}")
-                        result.success(null)
-                    }
-                    "finishTextPick" -> {
-                        // Answers only the screen the keyboard itself opened.
-                        if (pickingText) {
-                            pickingText = false
-                            TextPick.answer(this, call.argument<String>("text"))
-                        }
                         result.success(null)
                     }
                     "ztMessages.available" ->
@@ -293,7 +281,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.onNewIntent(intent)
         // A pick request is only honoured when it opens its own screen (onCreate), where
         // Android tells who is asking.
-        if (TextPick.isPick(intent)) return
+        if (ZtKeyboardPick.isPick(intent)) return
         setIntent(intent)
         cacheContactFromIntent(intent)
         flushPendingOpenedContact()
