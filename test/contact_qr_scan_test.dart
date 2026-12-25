@@ -75,6 +75,8 @@ void main() {
         ),
       ),
     );
+    // The app's words load first.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('Scan a contact QR code'), findsOneWidget);
