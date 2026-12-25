@@ -50,9 +50,9 @@ Future<String?> newSharedBook(
   List<VaultContact> contacts = const <VaultContact>[],
 }) async {
   final AppL10n l = context.l10n;
-  final String? bookName = await showDialog<String>(
-    context: context,
-    builder: (_) => _NameDialog(title: l.newSharedBook, label: l.bookName),
+  final String? bookName = await _askBookName(
+    context,
+    title: l.newSharedBook,
   );
   if (bookName == null || !context.mounted) return null;
   final String? myName =
@@ -72,49 +72,23 @@ Future<String?> newSharedBook(
   }
 }
 
-class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.title, required this.label, this.initial = ''});
-  final String title;
-  final String label;
-  final String initial;
-
-  @override
-  State<_NameDialog> createState() => _NameDialogState();
-}
-
-class _NameDialogState extends State<_NameDialog> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_name.text.trim().isEmpty) return;
-    Navigator.pop(context, _name.text.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.title),
-        content: TextField(
-          key: const Key('shared_book_name'),
-          controller: _name,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: widget.label),
-          onSubmitted: (_) => _submit(),
-        ),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(context.l10n.cancel)),
-          TextButton(onPressed: _submit, child: Text(context.l10n.save)),
-        ],
-      );
+/// Asks for an address book's name with the suite's name dialog
+/// (`ztAskName`), in Contacts' words and with the field key its tests use.
+/// Trimmed; null when cancelled, never empty.
+Future<String?> _askBookName(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+}) {
+  final AppL10n l = context.l10n;
+  return ztAskName(
+    context,
+    title: title,
+    label: l.bookName,
+    initial: initial,
+    action: l.save,
+    fieldKey: const Key('shared_book_name'),
+  );
 }
 
 /// Every shared address book of the account, people waiting to join one
@@ -236,12 +210,10 @@ class _SharedBookPageState extends ConsumerState<SharedBookPage> {
   }
 
   Future<void> _rename(SharedBook book) async {
-    final String? name = await showDialog<String>(
-      context: context,
-      builder: (_) => _NameDialog(
-          title: context.l10n.renameBook,
-          label: context.l10n.bookName,
-          initial: book.name),
+    final String? name = await _askBookName(
+      context,
+      title: context.l10n.renameBook,
+      initial: book.name,
     );
     if (name == null || !mounted) return;
     try {

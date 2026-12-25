@@ -27,9 +27,9 @@ import 'package:zerotrust_contacts/services/duplicate_dismissals.dart';
 import 'package:zerotrust_contacts/import/contact_import_planner.dart';
 import 'package:zerotrust_contacts/pages/import_contacts_page.dart';
 import 'package:zerotrust_contacts/pages/labels_page.dart';
-import 'package:zerotrust_contacts/pages/qr_scan_page.dart';
+import 'package:zerotrust_contacts/pages/contact_qr_scan.dart';
 import 'package:zerotrust_contacts/pages/settings_page.dart';
-import 'package:zerotrust_contacts/pages/pick_for_keyboard_page.dart';
+import 'package:zerotrust_contacts/pages/contact_pick.dart';
 import 'package:zerotrust_contacts/pages/trash_page.dart';
 import 'package:zerotrust_contacts/scan/card_scanner.dart';
 import 'package:zerotrust_contacts/models/vault_contact.dart';
@@ -213,8 +213,8 @@ class _HomePageState extends ConsumerState<HomePage> {
           if (saved != null && mounted) await _loadContacts(quiet: true);
         }
       case 'scan_qr':
-        if (QrScanPage.isSupported &&
-            await QrScanPage.scanAndImport(context) &&
+        if (ContactQrScan.isSupported &&
+            await ContactQrScan.scanAndImport(context) &&
             mounted) {
           await _loadContacts(quiet: true);
         }
@@ -364,16 +364,13 @@ class _HomePageState extends ConsumerState<HomePage> {
             await joinSharedBook(context, initialLink: link);
           }
         case IncomingTextPick():
-          final String? picked = await navigator.push<String>(
-            MaterialPageRoute<String>(
-              builder: (_) => PickForKeyboardPage(
-                contacts: _allContacts,
-                loadPhoneDetails:
-                    _deviceContactsService.loadDeviceContactDetails,
-              ),
-            ),
+          // Core's zt_keyboard_pick reads the checked request and answers
+          // the asking app with what was tapped.
+          await takeContactsKeyboardPick(
+            context,
+            contacts: _allContacts,
+            loadPhoneDetails: _deviceContactsService.loadDeviceContactDetails,
           );
-          await _deviceContactsService.finishTextPick(picked);
         case IncomingVCard(:final String text, :final String name):
           await navigator.push<bool>(MaterialPageRoute<bool>(
             builder: (_) => ImportContactsPage(fileText: text, fileName: name),
@@ -1367,7 +1364,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           // contacts kept on this device only.
           if (!ref.watch(ztLocalVaultOpenProvider))
             Card(child: _buildSharedBooksTile()),
-          if (QrScanPage.isSupported) ...[
+          if (ContactQrScan.isSupported) ...[
             const SizedBox(height: 12),
             Card(
               child: ListTile(
@@ -1376,7 +1373,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 subtitle: Text(context.l10n.addAContactSomeoneShows),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
-                  if (await QrScanPage.scanAndImport(context) && mounted) {
+                  if (await ContactQrScan.scanAndImport(context) && mounted) {
                     await _loadContacts(quiet: true);
                   }
                 },
